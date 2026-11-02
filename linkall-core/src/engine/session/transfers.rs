@@ -254,7 +254,11 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                 let mut mgr = shared.file_transfers.lock().await;
                 // The receiver declined a folder: send none of the rest.
                 if let Some(batch_id) = mgr.folder_of(&transfer_id) {
-                    shared.folders.lock().unwrap().stop_sending(&batch_id);
+                    shared
+                        .folders
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .stop_sending(&batch_id);
                 }
                 mgr.cancel_outbound(&transfer_id);
                 drop(mgr);
