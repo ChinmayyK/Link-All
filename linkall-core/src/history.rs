@@ -599,10 +599,7 @@ impl History {
                         return false;
                     }
                 }
-                if pinned_only && !e.pinned {
-                    return false;
-                }
-                true
+                !(pinned_only && !e.pinned)
             })
             .take(limit)
     }
