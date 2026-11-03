@@ -182,6 +182,35 @@ tasks.register('checkNativeLibrary') {
                 newest = f.lastModified()
             }
         }
+        // Google Play refuses 64-bit native libraries whose segments are not 16 KB
+        // aligned (targetSdk 35+). Read the ELF program headers and fail here, with
+        // the fix, rather than at upload time.
+        ['arm64-v8a', 'x86_64'].each { abi ->
+            def so = file("src/main/jniLibs/${abi}/liblinkall_core.so")
+            if (!so.exists()) return
+            def raf = new RandomAccessFile(so, 'r')
+            try {
+                def head = new byte[64]
+                raf.readFully(head)
+                def b = java.nio.ByteBuffer.wrap(head).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                def phoff = b.getLong(0x20)
+                def phentsize = b.getShort(0x36) & 0xffff
+                def phnum = b.getShort(0x38) & 0xffff
+                phnum.times { i ->
+                    def ph = new byte[phentsize]
+                    raf.seek(phoff + (long) i * phentsize)
+                    raf.readFully(ph)
+                    def p = java.nio.ByteBuffer.wrap(ph).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                    if (p.getInt(0) == 1 && p.getLong(48) < 16384L) {  // PT_LOAD, p_align
+                        throw new GradleException("${so} is not 16 KB page aligned, which Google Play requires. " +
+                            "Rebuild it with scripts/build-android.sh; .cargo/config.toml sets the linker flag. " +
+                            "Pass -PskipNativeCheck to override.")
+                    }
+                }
+            } finally {
+                raf.close()
+            }
+        }
         if (newest > lib.lastModified()) {
             throw new GradleException("liblinkall_core.so is older than the Rust source in linkall-core, so the app would crash at startup. Rebuild it with scripts/build-android.sh (or the cargo ndk command above). Pass -PskipNativeCheck to override.")
         }
