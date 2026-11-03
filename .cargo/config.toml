@@ -5,8 +5,14 @@
 [target.aarch64-apple-darwin]
 rustflags = ["--cfg", "aes_armv8", "--cfg", "polyval_armv8"]
 
+# Google Play rejects updates whose 64-bit native libraries are not 16 KB page
+# aligned (apps targeting Android 15+). NDK r26 and older default to 4 KB, so
+# ask the linker explicitly; newer NDKs already do this and the flag is harmless.
 [target.aarch64-linux-android]
-rustflags = ["--cfg", "aes_armv8", "--cfg", "polyval_armv8"]
+rustflags = ["--cfg", "aes_armv8", "--cfg", "polyval_armv8", "-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
 
 [target.aarch64-unknown-linux-gnu]
 rustflags = ["--cfg", "aes_armv8", "--cfg", "polyval_armv8"]
