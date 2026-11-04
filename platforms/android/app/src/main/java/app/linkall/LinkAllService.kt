@@ -1894,11 +1894,11 @@ class LinkAllService : Service() {
                 val name = resolvePeerDisplayName(deviceId, LinkAllJni.eventDeviceName(ev))
                 val pin  = LinkAllJni.eventFingerprint(ev) ?: "" // JNI returns pin via eventFingerprint for now
                 
-                // Acquire brief WakeLock so CPU doesn't sleep mid-notification and wakes up
+                // Brief WakeLock so the CPU stays awake while the notification is posted
                 runCatching {
                     val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
                     pm?.newWakeLock(
-                        android.os.PowerManager.PARTIAL_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                        android.os.PowerManager.PARTIAL_WAKE_LOCK,
                         "LinkAll:PairingWakeLock"
                     )?.apply {
                         acquire(5000L)
