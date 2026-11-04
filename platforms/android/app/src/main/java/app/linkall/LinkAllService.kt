@@ -12,6 +12,7 @@
 
 package app.linkall
 
+import android.annotation.SuppressLint
 import android.app.*
 import android.content.*
 import android.content.res.Configuration
@@ -4652,6 +4653,9 @@ class LinkAllService : Service() {
             .build()
     }
 
+    // Before API 29 the manifest's foregroundServiceType does not exist, so the
+    // two-argument call below is the only form available there.
+    @SuppressLint("ForegroundServiceType")
     private fun startForegroundCompat(notification: Notification) {
         postedNotificationState = notificationState()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {

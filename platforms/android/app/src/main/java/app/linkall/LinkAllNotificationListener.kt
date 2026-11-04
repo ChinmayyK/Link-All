@@ -141,12 +141,13 @@ class LinkAllNotificationListener : NotificationListenerService() {
     /** The caller on a call notification: CallStyle's person, else its title. */
     private fun callerName(notif: Notification): String? {
         val extras = notif.extras ?: return null
-        val person = if (android.os.Build.VERSION.SDK_INT >= 33) {
-            extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)
+        // Person.getName needs API 28; EXTRA_CALL_PERSON only exists from API 31.
+        val personName = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            extras.getParcelable(Notification.EXTRA_CALL_PERSON, android.app.Person::class.java)?.name
         } else if (android.os.Build.VERSION.SDK_INT >= 31) {
-            @Suppress("DEPRECATION") extras.getParcelable<android.app.Person>(Notification.EXTRA_CALL_PERSON)
+            @Suppress("DEPRECATION") extras.getParcelable<android.app.Person>(Notification.EXTRA_CALL_PERSON)?.name
         } else null
-        val name = person?.name?.toString()?.trim().orEmpty()
+        val name = personName?.toString()?.trim().orEmpty()
             .ifEmpty { extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty() }
         return name.ifEmpty { null }
     }
