@@ -70,3 +70,35 @@ Privacy policy: https://linkall.chinmaykudalkar.com/privacy
 - SMS one-time code forwarding.
 - A computer browsing the phone's files.
 These need the Android build from the website; mention them only as "more on the website", never as Play features.
+
+## Play Console declarations (App content)
+- **Foreground service, type `connectedDevice`** (`LinkAllService`): keeps the
+  encrypted connection to the user's paired computers open so the clipboard,
+  files and notifications keep syncing with the screen off. Demo video: pair a
+  computer, lock the phone, copy text on the computer, unlock and paste.
+  The manifest declares `FOREGROUND_SERVICE_CONNECTED_DEVICE`; the service
+  type is `connectedDevice` in `AndroidManifest.xml` and in `startForeground`.
+- **Notification access** (`LinkAllNotificationListener`): shows the phone's
+  notifications and a caller's name on the user's own paired computers. Show
+  the in-app disclosure before sending the user to the system setting.
+- **Phone state** (`READ_PHONE_STATE`): tells a paired computer that a call is
+  ringing or ended. The play build has no call log, contacts or answer-call
+  access.
+- **Notifications** (`POST_NOTIFICATIONS`): the service notification, pairing
+  requests and transfer progress.
+- Not in the play build, so no declaration is needed: SMS, call log,
+  `MANAGE_EXTERNAL_STORAGE`, photo and video access, contacts, full-screen
+  intents, battery-optimisation request, the accessibility service.
+
+## Before every upload
+1. Raise `versionCode` in `platforms/android/app/build.gradle`
+   (`scripts/bump-version.sh` keeps the versions consistent).
+2. Build the native libraries with `scripts/build-android.sh`. Gradle refuses a
+   64-bit library that is not 16 KB page aligned, which Play requires.
+3. Sign with the release keystore (`LINKALL_KEYSTORE`, `LINKALL_STORE_PASSWORD`,
+   `LINKALL_KEY_ALIAS`, `LINKALL_KEY_PASSWORD`). Without them the bundle is
+   signed with the public debug key and Play rejects it.
+4. `./gradlew :app:lintPlayRelease :app:bundlePlayRelease`. Upload
+   `app/build/outputs/bundle/playRelease/app-play-release.aab`.
+5. Upload `mapping.txt` from `app/build/outputs/mapping/playRelease/` so crash
+   reports are readable.
