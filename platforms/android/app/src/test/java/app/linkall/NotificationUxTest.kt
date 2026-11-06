@@ -15,9 +15,7 @@ class NotificationUxTest {
 
     @Test
     fun `activity feed bounded to ACTIVITY_FEED_MAX entries`() {
-        synchronized(ActivityFeedManager.feedLock) {
-            ActivityFeedManager.activityFeed.clear()
-        }
+        ActivityFeedManager.clearFeed()
 
         repeat(120) { i ->
             ActivityFeedManager.addToFeed(
@@ -29,15 +27,13 @@ class NotificationUxTest {
             )
         }
 
-        val size = ActivityFeedManager.getFeedSnapshot().size
+        val size = ActivityFeedManager.feedFlow.value.size
         assertTrue("Feed must be bounded (got $size)", size <= 100)
     }
 
     @Test
     fun `activity feed snapshot returns newest first`() {
-        synchronized(ActivityFeedManager.feedLock) {
-            ActivityFeedManager.activityFeed.clear()
-        }
+        ActivityFeedManager.clearFeed()
 
         ActivityFeedManager.addToFeed(
             ActivityEntry(deviceName = "A", kind = ActivityKind.CLIPBOARD_TEXT, preview = "first")
@@ -47,16 +43,14 @@ class NotificationUxTest {
             ActivityEntry(deviceName = "B", kind = ActivityKind.CLIPBOARD_TEXT, preview = "second")
         )
 
-        val snapshot = ActivityFeedManager.getFeedSnapshot()
+        val snapshot = ActivityFeedManager.feedFlow.value
         assertEquals("second", snapshot.first().preview)
         assertEquals("first",  snapshot.last().preview)
     }
 
     @Test
     fun `activity feed is thread-safe for concurrent writes`() {
-        synchronized(ActivityFeedManager.feedLock) {
-            ActivityFeedManager.activityFeed.clear()
-        }
+        ActivityFeedManager.clearFeed()
 
         val threads = (0..9).map { i ->
             Thread {
@@ -74,7 +68,7 @@ class NotificationUxTest {
         threads.forEach { it.start() }
         threads.forEach { it.join() }
 
-        val size = ActivityFeedManager.getFeedSnapshot().size
+        val size = ActivityFeedManager.feedFlow.value.size
         assertTrue("Feed size must be bounded after concurrent writes (got $size)", size <= 100)
     }
 
