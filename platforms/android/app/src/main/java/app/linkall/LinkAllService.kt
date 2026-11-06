@@ -72,6 +72,19 @@ class LinkAllService : Service() {
 
     companion object {
         private const val TAG = "LinkAll"
+
+        /**
+         * Starts the service in the foreground. From the background Android 12+ can refuse
+         * (ForegroundServiceStartNotAllowedException), and an uncaught refusal kills the app.
+         * Returns false when it was refused.
+         */
+        fun startSafely(context: Context, intent: Intent): Boolean = try {
+            ContextCompat.startForegroundService(context, intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not start the service from here", e)
+            false
+        }
         const val PREFS_NAME = "linkall"
 
         // Guards engineHandle: readers hold it across JNI calls, stop() takes

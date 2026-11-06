@@ -74,7 +74,7 @@ class DiagnosticsActivity : ComponentActivity() {
                             suggestion = if (isServiceRunning) null else "Service is not running.",
                             actionLabel = if (isServiceRunning) null else "Start Service",
                             onAction = {
-                                androidx.core.content.ContextCompat.startForegroundService(
+                                LinkAllService.startSafely(
                                     this@DiagnosticsActivity,
                                     android.content.Intent(this@DiagnosticsActivity, LinkAllService::class.java).apply {
                                         action = LinkAllService.ACTION_START
@@ -93,7 +93,7 @@ class DiagnosticsActivity : ComponentActivity() {
                             suggestion = if (connectedCount > 0) null else "No peers found on current network.",
                             actionLabel = if (connectedCount > 0) null else "Scan Again",
                             onAction = {
-                                androidx.core.content.ContextCompat.startForegroundService(
+                                LinkAllService.startSafely(
                                     this@DiagnosticsActivity,
                                     android.content.Intent(this@DiagnosticsActivity, LinkAllService::class.java).apply {
                                         action = LinkAllService.ACTION_SCAN_NOW

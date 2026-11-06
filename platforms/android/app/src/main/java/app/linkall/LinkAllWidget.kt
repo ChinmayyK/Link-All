@@ -126,7 +126,7 @@ class WidgetActionActivity : ComponentActivity() {
     private fun toggleSync() {
         val enabled = getSharedPreferences(LinkAllService.PREFS_NAME, MODE_PRIVATE).getBoolean("sync_enabled", true)
         runCatching {
-            ContextCompat.startForegroundService(
+            LinkAllService.startSafely(
                 this,
                 Intent(this, LinkAllService::class.java)
                     .setAction(if (enabled) LinkAllService.ACTION_PAUSE_SYNC else LinkAllService.ACTION_RESUME_SYNC)
@@ -157,7 +157,7 @@ class WidgetActionActivity : ComponentActivity() {
             text.isNullOrBlank() -> "Clipboard is empty"
             else -> {
                 val sent = runCatching {
-                    ContextCompat.startForegroundService(
+                    LinkAllService.startSafely(
                         this,
                         Intent(this, LinkAllService::class.java)
                             .setAction(LinkAllService.ACTION_PUSH_CLIPBOARD)

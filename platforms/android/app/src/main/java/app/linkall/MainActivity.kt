@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
                     putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, targetDeviceIdForNextSend)
                 }
             }
-            ContextCompat.startForegroundService(this, intent)
+            LinkAllService.startSafely(this, intent)
             showSnack("Sending ${uris.size} file(s)...")
         }
         targetDeviceIdForNextSend = null
@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 putExtra(LinkAllService.EXTRA_SHARED_URI, uri.toString())
                 targetDeviceIdForNextSend?.let { putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, it) }
             }
-            ContextCompat.startForegroundService(this, intent)
+            LinkAllService.startSafely(this, intent)
             showSnack("Sending folder...")
         }
         targetDeviceIdForNextSend = null
@@ -263,7 +263,7 @@ class MainActivity : ComponentActivity() {
                             isDark = isDark,
                             peers = peers.value,
                             onConnectPeer = { peer ->
-                                ContextCompat.startForegroundService(this@MainActivity,
+                                LinkAllService.startSafely(this@MainActivity,
                                     Intent(this@MainActivity, LinkAllService::class.java).apply {
                                         action = LinkAllService.ACTION_SEND_PAIRING_REQUEST
                                         putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -271,7 +271,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             },
                             onCancelPairing = { peer ->
-                                ContextCompat.startForegroundService(this@MainActivity,
+                                LinkAllService.startSafely(this@MainActivity,
                                     Intent(this@MainActivity, LinkAllService::class.java).apply {
                                         action = LinkAllService.ACTION_CANCEL_PAIRING_REQUEST
                                         putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -284,7 +284,7 @@ class MainActivity : ComponentActivity() {
                                     putExtra(LinkAllService.EXTRA_CLIPBOARD_TEXT, "Hello from Android")
                                     putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
                                 }
-                                ContextCompat.startForegroundService(this@MainActivity, svc)
+                                LinkAllService.startSafely(this@MainActivity, svc)
                                 showSnack("Sending sample to ${peer.name}…")
                             },
                             onScanQr = {
@@ -389,7 +389,7 @@ class MainActivity : ComponentActivity() {
                             getSharedPreferences(LinkAllService.PREFS_NAME, MODE_PRIVATE).edit().putString("theme", it).apply()
                         },
                         onForgetDevice = { targetId ->
-                            ContextCompat.startForegroundService(this@MainActivity,
+                            LinkAllService.startSafely(this@MainActivity,
                                 Intent(this@MainActivity, LinkAllService::class.java).apply {
                                     action = LinkAllService.ACTION_FORGET_PEER
                                     putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, targetId)
@@ -443,7 +443,7 @@ class MainActivity : ComponentActivity() {
                             }
                             putExtra(LinkAllService.EXTRA_CLIPBOARD_TEXT, entry.preview)
                         }
-                        ContextCompat.startForegroundService(this@MainActivity, svc)
+                        LinkAllService.startSafely(this@MainActivity, svc)
                         showSnack("Applied to clipboard")
                         
                     },
@@ -461,7 +461,7 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     onTrustPeer = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_TRUST_PEER
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -471,7 +471,7 @@ class MainActivity : ComponentActivity() {
                         window.decorView.postDelayed({ refreshDashboardState() }, 200)
                     },
                     onRejectPeer = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_REJECT_PEER
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -481,7 +481,7 @@ class MainActivity : ComponentActivity() {
                         window.decorView.postDelayed({ refreshDashboardState() }, 200)
                     },
                     onConnectPeer = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_RECONNECT_PEER
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -490,7 +490,7 @@ class MainActivity : ComponentActivity() {
                         showSnack("Connecting to ${peer.name}...")
                     },
                     onDisconnectPeer = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_DISCONNECT_PEER
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -499,7 +499,7 @@ class MainActivity : ComponentActivity() {
                         showSnack("Disconnected from ${peer.name}")
                     },
                     onSendPairingRequest = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_SEND_PAIRING_REQUEST
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -508,7 +508,7 @@ class MainActivity : ComponentActivity() {
                         showSnack("Pairing request sent to ${peer.name}")
                     },
                     onCancelPairing = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_CANCEL_PAIRING_REQUEST
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -516,7 +516,7 @@ class MainActivity : ComponentActivity() {
                         )
                     },
                     onRespondPairing = { peer, accepted ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_RESPOND_TO_PAIRING
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -531,31 +531,31 @@ class MainActivity : ComponentActivity() {
                         window.decorView.postDelayed({ refreshDashboardState() }, 200)
                     },
                     onActionPauseTransfer = { tid ->
-                        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
+                        LinkAllService.startSafely(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
                             action = LinkAllService.ACTION_PAUSE_FILE_TRANSFER
                             putExtra(LinkAllService.EXTRA_TRANSFER_ID, tid)
                         })
                     },
                     onActionResumeTransfer = { tid ->
-                        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
+                        LinkAllService.startSafely(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
                             action = LinkAllService.ACTION_RESUME_FILE_TRANSFER
                             putExtra(LinkAllService.EXTRA_TRANSFER_ID, tid)
                         })
                     },
                     onActionCancelTransfer = { tid ->
-                        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
+                        LinkAllService.startSafely(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
                             action = LinkAllService.ACTION_CANCEL_FILE_TRANSFER
                             putExtra(LinkAllService.EXTRA_TRANSFER_ID, tid)
                         })
                     },
                     onActionAcceptTransfer = { tid ->
-                        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
+                        LinkAllService.startSafely(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
                             action = LinkAllService.ACTION_ACCEPT_FILE_TRANSFER
                             putExtra(LinkAllService.EXTRA_TRANSFER_ID, tid)
                         })
                     },
                     onActionRejectTransfer = { tid ->
-                        ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
+                        LinkAllService.startSafely(this@MainActivity, Intent(this@MainActivity, LinkAllService::class.java).apply {
                             action = LinkAllService.ACTION_REJECT_FILE_TRANSFER
                             putExtra(LinkAllService.EXTRA_TRANSFER_ID, tid)
                         })
@@ -583,12 +583,12 @@ class MainActivity : ComponentActivity() {
                                 putStringArrayListExtra(LinkAllService.EXTRA_SHARED_URIS, java.util.ArrayList(uris.map { it.toString() }))
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, targetId)
                             }
-                            ContextCompat.startForegroundService(this@MainActivity, intent)
+                            LinkAllService.startSafely(this@MainActivity, intent)
                             showSnack("Sending ${uris.size} file(s)...")
                         }
                     },
                     onForgetPeer = { peer ->
-                        ContextCompat.startForegroundService(this@MainActivity,
+                        LinkAllService.startSafely(this@MainActivity,
                             Intent(this@MainActivity, LinkAllService::class.java).apply {
                                 action = LinkAllService.ACTION_FORGET_PEER
                                 putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, peer.id)
@@ -813,7 +813,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchService() = runCatching {
-        ContextCompat.startForegroundService(this,
+        LinkAllService.startSafely(this,
             Intent(this, LinkAllService::class.java).apply {
                 action = LinkAllService.ACTION_START 
             }
@@ -821,7 +821,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun sendAction(action: String) = runCatching {
-        ContextCompat.startForegroundService(this,
+        LinkAllService.startSafely(this,
             Intent(this, LinkAllService::class.java).apply { this.action = action })
     }
 
@@ -943,7 +943,7 @@ class MainActivity : ComponentActivity() {
                 startService(Intent(this, LinkAllService::class.java))
             }
         } else if (requestCode == 1002) {
-            ContextCompat.startForegroundService(this, Intent(this, LinkAllService::class.java).apply {
+            LinkAllService.startSafely(this, Intent(this, LinkAllService::class.java).apply {
                 action = LinkAllService.ACTION_SETTINGS_CHANGED
             })
         }
@@ -1108,7 +1108,7 @@ class MainActivity : ComponentActivity() {
             if (id != null && token != null) {
                 val ip = uri.getQueryParameter("ip")
                 val port = uri.getQueryParameter("port")?.toIntOrNull() ?: 47823
-                ContextCompat.startForegroundService(ctx,
+                LinkAllService.startSafely(ctx,
                     Intent(ctx, LinkAllService::class.java).apply {
                         action = LinkAllService.ACTION_TRUST_PEER_FROM_QR
                         putExtra(LinkAllService.EXTRA_TARGET_DEVICE_ID, id)
@@ -1128,7 +1128,7 @@ class MainActivity : ComponentActivity() {
             val ip = uri.getQueryParameter("ip")
             val port = uri.getQueryParameter("port")?.toIntOrNull() ?: 47823
             if (ip != null) {
-                ContextCompat.startForegroundService(ctx,
+                LinkAllService.startSafely(ctx,
                     Intent(ctx, LinkAllService::class.java).apply {
                         action = LinkAllService.ACTION_CONNECT_MANUAL
                         putExtra("ip", ip)
@@ -1143,7 +1143,7 @@ class MainActivity : ComponentActivity() {
             val ip = parts[0].trim()
             val port = if (parts.size > 1) parts[1].trim().toIntOrNull() ?: 47823 else 47823
             if (ip.matches(Regex("""\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}"""))) {
-                ContextCompat.startForegroundService(ctx,
+                LinkAllService.startSafely(ctx,
                     Intent(ctx, LinkAllService::class.java).apply {
                         action = LinkAllService.ACTION_CONNECT_MANUAL
                         putExtra("ip", ip)

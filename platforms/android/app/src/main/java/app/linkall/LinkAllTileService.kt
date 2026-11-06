@@ -135,7 +135,7 @@ class LinkAllTileService : TileService() {
         }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                ContextCompat.startForegroundService(this, intent)
+                LinkAllService.startSafely(this, intent)
             } else {
                 startService(intent)
             }
@@ -206,7 +206,7 @@ class LinkAllShareTarget : ComponentActivity() {
                 .any { it.trusted && it.isConnected }
             if (anyConnected) {
                 runCatching {
-                    ContextCompat.startForegroundService(this, Intent(this, LinkAllService::class.java).apply {
+                    LinkAllService.startSafely(this, Intent(this, LinkAllService::class.java).apply {
                         action = LinkAllService.ACTION_PUSH_TEXT
                         putExtra("text", sharedText)
                     })

@@ -168,7 +168,7 @@ internal fun ConnectByIpDialog(
                 error = null
                 state = ConnectState.Connecting(parsed)
                 runCatching {
-                    ContextCompat.startForegroundService(context, Intent(context, LinkAllService::class.java).apply {
+                    LinkAllService.startSafely(context, Intent(context, LinkAllService::class.java).apply {
                         action = LinkAllService.ACTION_CONNECT_MANUAL
                         putExtra("ip", parsed.host)
                         putExtra("port", parsed.port)

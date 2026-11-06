@@ -24,7 +24,7 @@ class CallStateReceiver : BroadcastReceiver() {
                 }
             }
             try {
-                androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
+                LinkAllService.startSafely(context, serviceIntent)
             } catch (e: Exception) {
                 Log.e("CallStateReceiver", "Failed to forward call state to service", e)
             }

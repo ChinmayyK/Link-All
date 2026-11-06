@@ -137,7 +137,7 @@ internal fun FolderSyncSection(c: DdColors) {
 }
 
 private fun syncNow(context: Context) {
-    ContextCompat.startForegroundService(
+    LinkAllService.startSafely(
         context,
         Intent(context, LinkAllService::class.java).apply { action = LinkAllService.ACTION_FOLDER_SYNC_NOW },
     )
