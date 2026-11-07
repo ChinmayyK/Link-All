@@ -156,6 +156,31 @@ jobs:
         env:
           ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/26.1.10909125
 
+  # ── Android app: Kotlin unit tests and Play release lint ───────────────────
+  # The cross-compile job above only builds the Rust library. This one builds the
+  # app code, so a broken Kotlin test or a Play-blocking lint error fails the PR.
+  android-app:
+    name: Android app (play flavor)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Unit tests and lint
+        working-directory: platforms/android
+        # The native library is not built here (it is not in git), so skip its check.
+        run: ./gradlew :app:testPlayDebugUnitTest :app:lintPlayRelease -PskipNativeCheck
+
   # ── macOS dylib + Swift bridging header check ─────────────────────────────
   macos-platform:
     name: macOS platform build
