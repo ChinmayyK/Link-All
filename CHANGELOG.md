@@ -8,6 +8,15 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **All:** A file being received goes on after the receiving app restarts (a phone often stops the app mid-file). The bytes already on disk are checked and the transfer continues from the last whole chunk; the record lasts 7 days.
+- **All:** The clipboard, the keyboard and the mouse no longer wait behind a file being sent. File chunks go out in 128 KB parts and waiting messages go between them, so a clipboard copied during a large transfer on a slow link arrives in seconds, not after the file.
+- **All:** A folder of many small files arrives about 17 times faster. Only files of 8 MB and up are forced to disk before they are renamed.
+- **All:** Pairing no longer waits while the computer lists its network cards, and a paired device reconnecting no longer rewrites the trust file.
+- **All:** The app gives back the memory it held for file chunks half a minute after a transfer.
+- **Android:** Starting the service while the app is in the background no longer crashes the app on Android 12 and later.
+- **Android (Google Play):** The native library is 16 KB page aligned, as Play requires for apps targeting Android 15 and later.
+
 ## [2.1.0] - 2026-10-27
 
 ### Added
