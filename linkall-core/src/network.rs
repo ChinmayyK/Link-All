@@ -230,6 +230,20 @@ fn apply_unsent_limit(stream: &TcpStream) -> Result<()> {
     Ok(())
 }
 
+/// The send buffer to ask for when `target` is the size wanted for the
+/// receive side. Windows has no TCP_NOTSENT_LOWAT, so everything in the send
+/// buffer sits ahead of the next clipboard or mouse message: 16 MB is seconds
+/// on a slow link. 1 MB still keeps a gigabit LAN full (about 250 KB in
+/// flight at 2 ms) and bounds that wait. Elsewhere the unsent limit does it.
+fn send_buffer_for(target: usize) -> usize {
+    const WINDOWS_SEND_BUFFER: usize = 1024 * 1024;
+    if cfg!(windows) {
+        target.min(WINDOWS_SEND_BUFFER)
+    } else {
+        target
+    }
+}
+
 fn apply_socket_buffers(stream: &TcpStream) -> Result<()> {
     use socket2::SockRef;
 
@@ -245,7 +259,7 @@ fn apply_socket_buffers(stream: &TcpStream) -> Result<()> {
     ];
 
     for &target in &candidate_sizes {
-        let send_res = sock_ref.set_send_buffer_size(target);
+        let send_res = sock_ref.set_send_buffer_size(send_buffer_for(target));
         let recv_res = sock_ref.set_recv_buffer_size(target);
         if send_res.is_ok() && recv_res.is_ok() {
             // The OS may silently grant less than requested (common on
@@ -1449,5 +1463,23 @@ mod buffer_pool_poison_tests {
         let buf = get_buffer(1024);
         assert_eq!(buf.len(), 1024);
         return_buffer(buf);
+    }
+}
+
+#[cfg(test)]
+mod send_buffer_tests {
+    use super::*;
+
+    #[test]
+    fn only_windows_holds_back_the_send_buffer() {
+        if cfg!(windows) {
+            assert_eq!(send_buffer_for(SOCKET_BUFFER_PREFERRED), 1024 * 1024);
+            assert_eq!(send_buffer_for(256 * 1024), 256 * 1024);
+        } else {
+            assert_eq!(
+                send_buffer_for(SOCKET_BUFFER_PREFERRED),
+                SOCKET_BUFFER_PREFERRED
+            );
+        }
     }
 }
