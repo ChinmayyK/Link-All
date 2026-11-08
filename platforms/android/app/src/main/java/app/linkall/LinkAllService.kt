@@ -3972,12 +3972,8 @@ class LinkAllService : Service() {
         // Android may suffix " (2)" etc. on collision — we capture the actual name
         // in onServiceRegistered so our self-filter always matches correctly.
         val uuidPrefix = myDeviceUuidPrefix ?: engineHandle.toString().take(8)
-        val safeName = resolvedDeviceName()
-            .take(16)
-            .replace(Regex("[^A-Za-z0-9\\-]"), "-")
-            .trimEnd('-')
         val serviceInfo = NsdServiceInfo().apply {
-            serviceName = "linkall-$uuidPrefix-$safeName"
+            serviceName = NsdNames.serviceName(uuidPrefix, resolvedDeviceName())
             serviceType = NSD_SERVICE_TYPE
             port        = DEFAULT_LINKALL_PORT
             setAttribute("id", myDeviceId ?: "")
@@ -4036,14 +4032,8 @@ class LinkAllService : Service() {
             override fun onServiceFound(info: NsdServiceInfo) {
                 // Quick pre-filter: skip our own service by name before resolving.
                 // resolveService is a limited resource on older Android — don't waste it.
-                val actual = myActualNsdName
-                if (actual != null && info.serviceName == actual) {
+                if (NsdNames.isOwn(info.serviceName, myActualNsdName, myDeviceUuidPrefix)) {
                     Log.d(TAG, "NSD: skipping self (pre-resolve) '${info.serviceName}'")
-                    return
-                }
-                val prefix = myDeviceUuidPrefix
-                if (prefix != null && info.serviceName.contains(prefix, ignoreCase = true)) {
-                    Log.d(TAG, "NSD: skipping self by UUID prefix (pre-resolve) '${info.serviceName}'")
                     return
                 }
                 Log.i(TAG, "NSD: found '${info.serviceName}'")
@@ -4098,8 +4088,11 @@ class LinkAllService : Service() {
 
             val port = info.port
             Log.i(TAG, "NSD: resolved peer at $ip:$port (service='${info.serviceName}')")
-            // Skip loopback addresses (self-discovery)
-            if (ip.startsWith("127.") || ip == "::1") return
+            // Loopback, and IPv6 link-local, which needs a scope ID the engine can't supply.
+            if (!NsdNames.isDialable(ip)) {
+                Log.d(TAG, "NSD: skipping undialable address $ip")
+                return
+            }
             
             // Bulletproof self-connection filter: check if IP is one of our own interfaces
             if (getLocalIpAddresses().contains(ip)) {
@@ -4107,21 +4100,9 @@ class LinkAllService : Service() {
                 return
             }
             
-            // Skip IPv6 link-local — they require a scope ID the engine can't supply.
-            if (ip.startsWith("fe80:") || ip.startsWith("FE80:")) {
-                Log.d(TAG, "NSD: skipping link-local address $ip")
-                return
-            }
-            // Skip our own service using the actual registered name (set in onServiceRegistered).
-            val actual = myActualNsdName
-            if (actual != null && info.serviceName == actual) {
+            // Our own service, by the registered name or the id prefix in the name.
+            if (NsdNames.isOwn(info.serviceName, myActualNsdName, myDeviceUuidPrefix)) {
                 Log.d(TAG, "NSD: skipping self-resolved service '${info.serviceName}'")
-                return
-            }
-            // Belt-and-suspenders: also skip by UUID prefix embedded in service name.
-            val prefix = myDeviceUuidPrefix
-            if (prefix != null && info.serviceName.contains(prefix, ignoreCase = true)) {
-                Log.d(TAG, "NSD: skipping self by UUID prefix '${info.serviceName}'")
                 return
             }
 
