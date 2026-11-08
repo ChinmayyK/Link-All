@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - **All:** A file being received goes on after the receiving app restarts (a phone often stops the app mid-file). The bytes already on disk are checked and the transfer continues from the last whole chunk; the record lasts 7 days.
+- **All:** A file goes on after the *sending* app restarts. Send the same file again and the receiver, which still holds the part it got, asks only for the rest. It matches on the sending device, name and size; a different file with the same name and size fails its checksum at the end and the next send starts over. Single files only, not folders.
 - **All:** The clipboard, the keyboard and the mouse no longer wait behind a file being sent. File chunks go out in 128 KB parts and waiting messages go between them, so a clipboard copied during a large transfer on a slow link arrives in seconds, not after the file.
 - **All:** A folder of many small files arrives about 17 times faster. Only files of 8 MB and up are forced to disk before they are renamed.
 - **All:** Pairing no longer waits while the computer lists its network cards, and a paired device reconnecting no longer rewrites the trust file.

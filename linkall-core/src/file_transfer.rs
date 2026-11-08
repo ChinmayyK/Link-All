@@ -1052,6 +1052,9 @@ struct ResumeRecord {
     saved_at: u64,
 }
 
+/// A running inbound transfer this quiet is taken to have lost its sender.
+const ADOPT_IDLE: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// How long an unfinished transfer waits for its sender to come back.
 const RESUME_KEEP_SECS: u64 = 7 * 24 * 60 * 60;
 
@@ -1062,6 +1065,9 @@ pub struct ResumablePartial {
     /// Whole chunks the partial file holds.
     pub chunks: u32,
     final_name: String,
+    /// Id the unfinished transfer was saved under. The sender may have
+    /// restarted and announce the same file again under a new id.
+    old_tid: TransferId,
 }
 
 /// The checksum state after the first `chunks` chunks of `partial`, which
@@ -1207,7 +1213,12 @@ impl FileTransferManager {
         if self.inbound.contains_key(&tid) {
             return None;
         }
-        let record = self.resumable.remove(&tid)?;
+        let key = if self.resumable.contains_key(&tid) {
+            tid
+        } else {
+            self.resumable_by_identity(meta, from_device)?
+        };
+        let record = self.resumable.remove(&key)?;
         let same = record.from_device == from_device
             && record.size_bytes == meta.size_bytes
             && record.file_name == meta.file_name;
@@ -1222,6 +1233,7 @@ impl FileTransferManager {
             partial: record.partial,
             chunks,
             final_name: record.final_name,
+            old_tid: key,
         };
         if !same || chunks == 0 {
             self.discard_resumable(&tid, found);
@@ -1231,10 +1243,10 @@ impl FileTransferManager {
     }
 
     /// Gives up on a transfer `take_resumable` returned: it starts over.
-    pub fn discard_resumable(&mut self, tid: &TransferId, found: ResumablePartial) {
+    pub fn discard_resumable(&mut self, _tid: &TransferId, found: ResumablePartial) {
         let _ = std::fs::remove_file(&found.partial);
-        self.resumable.remove(tid);
-        if let Some(path) = self.resume_record_path(tid) {
+        self.resumable.remove(&found.old_tid);
+        if let Some(path) = self.resume_record_path(&found.old_tid) {
             let _ = std::fs::remove_file(path);
         }
     }
@@ -1257,6 +1269,7 @@ impl FileTransferManager {
             let _ = std::fs::remove_file(&found.partial);
             return false;
         }
+        let old_tid = found.old_tid;
         let mut t = InboundTransfer::new(meta, from_device, from_device_name);
         let chunks = found.chunks.min(t.total_chunks);
         t.queued_chunk_count = chunks;
@@ -1268,7 +1281,90 @@ impl FileTransferManager {
         t.hasher = hasher;
         t.started_at = Some(Instant::now());
         self.inbound.insert(tid, t);
+        if old_tid != tid {
+            // The sender announced the file under a new id: the record moves.
+            if let Some(path) = self.resume_record_path(&old_tid) {
+                let _ = std::fs::remove_file(path);
+            }
+            self.save_resume_record(&tid);
+        }
         true
+    }
+
+    /// Whether `meta` is a single file the identity match below may apply to.
+    fn matchable_by_identity(meta: &FileTransferMetadata) -> bool {
+        meta.batch_id.is_none() && !is_folder_item(&meta.file_name) && !meta.is_directory
+    }
+
+    /// The saved record of an earlier run for the same file from the same
+    /// device, when the sender announces it under a new id (it restarted, or
+    /// the file was sent again). Only a file of one device, name and size
+    /// matches; if the file changed meanwhile the final checksum fails the
+    /// transfer and the next attempt starts over.
+    fn resumable_by_identity(
+        &self,
+        meta: &FileTransferMetadata,
+        from_device: Uuid,
+    ) -> Option<TransferId> {
+        if !Self::matchable_by_identity(meta) {
+            return None;
+        }
+        self.resumable
+            .iter()
+            .filter(|(_, r)| {
+                r.from_device == from_device
+                    && r.size_bytes == meta.size_bytes
+                    && r.file_name == meta.file_name
+            })
+            .max_by_key(|(_, r)| r.saved_at)
+            .map(|(tid, _)| *tid)
+    }
+
+    /// The sender announced a file under a new id while an unfinished copy
+    /// of it from the same device waits here (the sender's app restarted,
+    /// or its connection died). Moves that copy to the new id so the
+    /// announce continues it instead of starting over. Returns the old id.
+    pub fn adopt_by_identity(
+        &mut self,
+        meta: &FileTransferMetadata,
+        from_device: Uuid,
+        session: Option<u64>,
+    ) -> Option<TransferId> {
+        let new_tid = meta.transfer_id;
+        if !Self::matchable_by_identity(meta) || self.inbound.contains_key(&new_tid) {
+            return None;
+        }
+        let old_tid = self
+            .inbound
+            .values()
+            .filter(|t| {
+                t.from_device == from_device
+                    && t.meta.file_name == meta.file_name
+                    && t.meta.size_bytes == meta.size_bytes
+                    && t.dest_path.is_some()
+                    && t.received_chunk_count > 0
+                    && !t.paused
+                    // A transfer still moving on this very connection belongs
+                    // to a send that is alive: this would be a second copy of
+                    // it. One begun on an earlier connection, or quiet for a
+                    // while, lost its sender.
+                    && (t.status != TransferStatus::Transferring
+                        || t.owner_session.is_some_and(|o| Some(o) != session)
+                        || t.last_active_at.elapsed() > ADOPT_IDLE)
+            })
+            .max_by_key(|t| t.received_chunk_count)
+            .map(|t| t.transfer_id)?;
+        let mut t = self.inbound.remove(&old_tid)?;
+        t.transfer_id = new_tid;
+        t.meta.transfer_id = new_tid;
+        t.status = TransferStatus::Pending;
+        t.file_handle = None;
+        self.inbound.insert(new_tid, t);
+        if let Some(path) = self.resume_record_path(&old_tid) {
+            let _ = std::fs::remove_file(path);
+        }
+        self.save_resume_record(&new_tid);
+        Some(old_tid)
     }
 
     pub fn save_dir(&self) -> &Path {
@@ -2271,6 +2367,134 @@ mod tests {
         assert_eq!(std::fs::read(&dest).unwrap(), data);
         assert_eq!(dest.file_name().unwrap(), "holiday.mov");
         // Nothing is left to resume.
+        assert_eq!(std::fs::read_dir(&state).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_file_announced_again_by_a_restarted_sender_goes_on_under_the_new_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save, state) = (dir.path().join("downloads"), dir.path().join("resume"));
+        let data: Vec<u8> = (0..3 * FILE_CHUNK_SIZE + 99)
+            .map(|i| (i % 241) as u8)
+            .collect();
+        let sender = Uuid::new_v4();
+        let (old, new) = ([1u8; 16], [2u8; 16]);
+        let mut mgr = FileTransferManager::with_resume_dir(save.clone(), state.clone());
+        mgr.register_inbound(
+            meta_for(old, "film.bin", data.len()),
+            sender,
+            "Phone".into(),
+        )
+        .unwrap();
+        mgr.accept_inbound_or_resume(&old, Some(1)).unwrap();
+        receive(&mut mgr, &old, &data, 0, 2);
+        mgr.pause_all_for_device(sender);
+
+        // Another device, another name or another size never matches.
+        let meta = meta_for(new, "film.bin", data.len());
+        assert!(mgr
+            .adopt_by_identity(&meta, Uuid::new_v4(), Some(2))
+            .is_none());
+        assert!(mgr
+            .adopt_by_identity(&meta_for(new, "other.bin", data.len()), sender, Some(2))
+            .is_none());
+        assert!(mgr
+            .adopt_by_identity(&meta_for(new, "film.bin", data.len() + 1), sender, Some(2))
+            .is_none());
+
+        assert_eq!(mgr.adopt_by_identity(&meta, sender, Some(2)), Some(old));
+        assert!(mgr.get_inbound(&old).is_none());
+        mgr.register_inbound(meta, sender, "Phone".into()).unwrap();
+        assert_eq!(mgr.accept_inbound_or_resume(&new, Some(2)).unwrap(), 2);
+        // The saved record follows the transfer.
+        let records: Vec<_> = std::fs::read_dir(&state)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(records, vec![format!("{}.json", hex::encode(new))]);
+    }
+
+    #[test]
+    fn a_transfer_still_moving_or_paused_by_its_user_is_not_taken_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save, state) = (dir.path().join("downloads"), dir.path().join("resume"));
+        let data: Vec<u8> = vec![7u8; 2 * FILE_CHUNK_SIZE + 5];
+        let sender = Uuid::new_v4();
+        let (old, new) = ([1u8; 16], [2u8; 16]);
+        let mut mgr = FileTransferManager::with_resume_dir(save, state);
+        mgr.register_inbound(meta_for(old, "a.bin", data.len()), sender, "Phone".into())
+            .unwrap();
+        mgr.accept_inbound_or_resume(&old, Some(1)).unwrap();
+        receive(&mut mgr, &old, &data, 0, 1);
+        let meta = meta_for(new, "a.bin", data.len());
+        // Still moving on this connection: a second send of the same file,
+        // not a restart. Moving on an older connection: its sender is gone.
+        assert!(mgr.adopt_by_identity(&meta, sender, Some(1)).is_none());
+        assert_eq!(mgr.adopt_by_identity(&meta, sender, Some(2)), Some(old));
+        let (old, new) = (new, [3u8; 16]);
+        let meta = meta_for(new, "a.bin", data.len());
+        mgr.accept_inbound_or_resume(&old, Some(2)).unwrap();
+        // Paused by its user: not ours to restart.
+        mgr.get_inbound_mut(&old).unwrap().status = TransferStatus::Pending;
+        mgr.get_inbound_mut(&old).unwrap().paused = true;
+        assert!(mgr.adopt_by_identity(&meta, sender, Some(2)).is_none());
+    }
+
+    #[test]
+    fn a_saved_transfer_goes_on_when_the_restarted_sender_uses_a_new_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save, state) = (dir.path().join("downloads"), dir.path().join("resume"));
+        let data: Vec<u8> = (0..2 * FILE_CHUNK_SIZE + 4321)
+            .map(|i| (i % 251) as u8)
+            .collect();
+        let checksum = hex::encode(Sha256::digest(&data));
+        let sender = Uuid::new_v4();
+        let (old, new) = ([4u8; 16], [5u8; 16]);
+        {
+            let mut mgr = FileTransferManager::with_resume_dir(save.clone(), state.clone());
+            mgr.register_inbound(
+                meta_for(old, "holiday.mov", data.len()),
+                sender,
+                "Phone".into(),
+            )
+            .unwrap();
+            mgr.accept_inbound_or_resume(&old, Some(1)).unwrap();
+            receive(&mut mgr, &old, &data, 0, 2);
+            mgr.get_inbound_mut(&old)
+                .unwrap()
+                .file_handle
+                .as_mut()
+                .unwrap()
+                .flush()
+                .unwrap();
+        }
+        // Both apps restarted: the receiver reloads the record, the sender
+        // announces the file under a fresh id.
+        let mut mgr = FileTransferManager::with_resume_dir(save, state.clone());
+        let meta = meta_for(new, "holiday.mov", data.len());
+        let found = mgr
+            .take_resumable(&meta, sender)
+            .expect("matched by name and size");
+        assert_eq!(found.chunks, 2);
+        let hasher = rehash_partial(&found.partial, found.chunks).unwrap();
+        assert!(mgr.restore_inbound(meta.clone(), sender, "Phone".into(), found, hasher));
+        mgr.register_inbound(meta, sender, "Phone".into()).unwrap();
+        assert_eq!(mgr.accept_inbound_or_resume(&new, Some(2)).unwrap(), 2);
+        let t = mgr.get_inbound_mut(&new).unwrap();
+        t.file_handle
+            .as_mut()
+            .unwrap()
+            .seek(SeekFrom::Start(2 * FILE_CHUNK_SIZE as u64))
+            .unwrap();
+        receive(&mut mgr, &new, &data, 2, 3);
+        let dest = mgr
+            .get_inbound_mut(&new)
+            .unwrap()
+            .finalize(checksum)
+            .unwrap();
+        mgr.remove_inbound(&new);
+        assert_eq!(std::fs::read(&dest).unwrap(), data);
         assert_eq!(std::fs::read_dir(&state).unwrap().count(), 0);
     }
 

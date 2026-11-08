@@ -188,6 +188,24 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                     .await;
                 return Flow::Continue;
             }
+            // The same file announced again under a new id by a sender that
+            // restarted: the copy waiting here goes on under the new id.
+            {
+                let session = shared.peer_manager.live_session_id(peer_id);
+                let adopted = shared
+                    .file_transfers
+                    .lock()
+                    .await
+                    .adopt_by_identity(&meta, peer_id, session);
+                if let Some(old) = adopted {
+                    tracing::info!("continuing a file its sender announced again");
+                    shared
+                        .activity
+                        .lock()
+                        .await
+                        .retarget_transfer(&hex::encode(old), &hex::encode(meta.transfer_id));
+                }
+            }
             // Unfinished from before this app restarted: work out where it
             // stood (hashing what arrived, off this reader) and resume it.
             let earlier = shared

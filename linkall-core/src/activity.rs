@@ -398,6 +398,16 @@ impl ActivityFeed {
         id
     }
 
+    /// A transfer went on under a new id (its sender announced the same file
+    /// again); its feed entry follows it.
+    pub fn retarget_transfer(&mut self, old: &str, new: &str) {
+        for e in self.entries.iter_mut() {
+            if e.transfer_id.as_deref() == Some(old) {
+                e.transfer_id = Some(new.to_string());
+            }
+        }
+    }
+
     /// Record file transfer completion.
     /// `dest_path` is the local filesystem path where the file was saved
     /// (e.g. `~/Downloads/filename.pdf`).  Pass `None` for outgoing transfers.
