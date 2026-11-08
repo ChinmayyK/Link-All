@@ -24,10 +24,13 @@ class PushClipboardTileService : TileService() {
         tile.updateTile()
         
         // Re-enable after a short delay so it acts like a button rather than a toggle
+        // The tile can be unbound by then; updating it then throws and would kill the app.
         Thread {
-            Thread.sleep(1000)
-            tile.state = Tile.STATE_ACTIVE
-            tile.updateTile()
+            runCatching {
+                Thread.sleep(1000)
+                tile.state = Tile.STATE_ACTIVE
+                tile.updateTile()
+            }
         }.start()
     }
 
