@@ -17,6 +17,7 @@ class LinkAllApp : Application(), Application.ActivityLifecycleCallbacks {
     private var isActivityChangingConfigurations = false
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         val prefs = getSharedPreferences(packageName + "_preferences", android.content.Context.MODE_PRIVATE)
         
         // 1. Theme Mode

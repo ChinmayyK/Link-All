@@ -13,6 +13,12 @@ object ProblemReport {
             appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             appendLine("Phone: ${Build.MANUFACTURER} ${Build.MODEL}")
             append("Build: $build, ${info?.versionName ?: "unknown"}")
+            CrashLog.last(context)?.let {
+                appendLine()
+                appendLine()
+                appendLine("Last crash of the app:")
+                append(it.trimEnd())
+            }
         }
     }
 
