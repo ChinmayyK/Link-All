@@ -100,5 +100,11 @@ These need the Android build from the website; mention them only as "more on the
    signed with the public debug key and Play rejects it.
 4. `./gradlew :app:lintPlayRelease :app:bundlePlayRelease`. Upload
    `app/build/outputs/bundle/playRelease/app-play-release.aab`.
-5. Upload `mapping.txt` from `app/build/outputs/mapping/playRelease/` so crash
+5. Check the packaged libraries are 16 KB aligned and the build is not
+   debuggable (build-tools 35 or newer):
+   `zipalign -c -P 16 -v 4 app/build/outputs/apk/play/release/app-play-release.apk`
+   should end with `Verification successful`, and
+   `aapt2 dump badging <that apk> | grep -E "debuggable|native-code"` should show
+   no `debuggable` and all of `arm64-v8a`, `armeabi-v7a`, `x86_64`.
+6. Upload `mapping.txt` from `app/build/outputs/mapping/playRelease/` so crash
    reports are readable.
