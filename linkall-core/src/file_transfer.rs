@@ -1034,6 +1034,10 @@ pub struct FileTransferManager {
     /// Transfers an earlier run left unfinished, until their sender
     /// announces them again.
     resumable: HashMap<TransferId, ResumeRecord>,
+    /// Ids whose saved partial file is being checked after `take_resumable`
+    /// (hashed off the reader). An announce of the same id meanwhile is a
+    /// duplicate: starting it would begin the file over and delete the partial.
+    resuming: std::collections::HashSet<TransferId>,
 }
 
 /// What an unfinished inbound transfer needs to go on after the app
@@ -1098,6 +1102,7 @@ impl FileTransferManager {
             outbound_left: Default::default(),
             resume_dir: None,
             resumable: HashMap::new(),
+            resuming: Default::default(),
         }
     }
 
@@ -1239,11 +1244,19 @@ impl FileTransferManager {
             self.discard_resumable(&tid, found);
             return None;
         }
+        self.resuming.insert(tid);
         Some(found)
     }
 
+    /// Whether `tid`'s saved partial file is being checked right now, so
+    /// another announce of it should wait for that one's answer.
+    pub fn is_resuming(&self, tid: &TransferId) -> bool {
+        self.resuming.contains(tid)
+    }
+
     /// Gives up on a transfer `take_resumable` returned: it starts over.
-    pub fn discard_resumable(&mut self, _tid: &TransferId, found: ResumablePartial) {
+    pub fn discard_resumable(&mut self, tid: &TransferId, found: ResumablePartial) {
+        self.resuming.remove(tid);
         let _ = std::fs::remove_file(&found.partial);
         self.resumable.remove(&found.old_tid);
         if let Some(path) = self.resume_record_path(&found.old_tid) {
@@ -1265,6 +1278,7 @@ impl FileTransferManager {
         hasher: Sha256,
     ) -> bool {
         let tid = meta.transfer_id;
+        self.resuming.remove(&tid);
         if self.inbound.contains_key(&tid) {
             let _ = std::fs::remove_file(&found.partial);
             return false;
@@ -2459,6 +2473,43 @@ mod tests {
         mgr.get_inbound_mut(&old).unwrap().status = TransferStatus::Pending;
         mgr.get_inbound_mut(&old).unwrap().paused = true;
         assert!(mgr.adopt_by_identity(&meta, sender, Some(2)).is_none());
+    }
+
+    #[test]
+    fn a_saved_transfer_being_checked_is_marked_until_it_is_restored_or_given_up() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save, state) = (dir.path().join("downloads"), dir.path().join("resume"));
+        let data: Vec<u8> = (0..2 * FILE_CHUNK_SIZE + 10)
+            .map(|i| (i % 7) as u8)
+            .collect();
+        let sender = Uuid::new_v4();
+        let tid = [8u8; 16];
+        let meta = meta_for(tid, "x.bin", data.len());
+        {
+            let mut mgr = FileTransferManager::with_resume_dir(save.clone(), state.clone());
+            mgr.register_inbound(meta.clone(), sender, "Phone".into())
+                .unwrap();
+            mgr.accept_inbound_or_resume(&tid, Some(1)).unwrap();
+            receive(&mut mgr, &tid, &data, 0, 2);
+            mgr.get_inbound_mut(&tid)
+                .unwrap()
+                .file_handle
+                .as_mut()
+                .unwrap()
+                .flush()
+                .unwrap();
+        }
+        let mut mgr = FileTransferManager::with_resume_dir(save.clone(), state.clone());
+        assert!(!mgr.is_resuming(&tid));
+        let found = mgr.take_resumable(&meta, sender).unwrap();
+        assert!(mgr.is_resuming(&tid));
+        let hasher = rehash_partial(&found.partial, found.chunks).unwrap();
+        assert!(mgr.restore_inbound(meta.clone(), sender, "Phone".into(), found, hasher));
+        assert!(!mgr.is_resuming(&tid));
+
+        // Given up instead: also cleared.
+        let mut mgr = FileTransferManager::with_resume_dir(save, state);
+        let _ = mgr.take_resumable(&meta, sender);
     }
 
     #[test]

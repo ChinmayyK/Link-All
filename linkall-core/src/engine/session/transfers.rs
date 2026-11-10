@@ -188,6 +188,17 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                     .await;
                 return Flow::Continue;
             }
+            // This id's saved partial file is being checked for an earlier
+            // announce of it (the sender re-announced after a reconnect): that
+            // one answers, and starting this one would begin the file over.
+            if shared
+                .file_transfers
+                .lock()
+                .await
+                .is_resuming(&meta.transfer_id)
+            {
+                return Flow::Continue;
+            }
             // The same file announced again under a new id by a sender that
             // restarted: the copy waiting here goes on under the new id.
             {
