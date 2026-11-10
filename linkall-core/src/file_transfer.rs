@@ -1343,21 +1343,33 @@ impl FileTransferManager {
                     && t.meta.size_bytes == meta.size_bytes
                     && t.dest_path.is_some()
                     && t.received_chunk_count > 0
+                    // A copy with every chunk in has nothing to resume, and a
+                    // one-chunk file has no whole chunk to go on from.
+                    && t.total_chunks >= 2
+                    && t.received_chunk_count < t.total_chunks
                     && !t.paused
-                    // A transfer still moving on this very connection belongs
-                    // to a send that is alive: this would be a second copy of
-                    // it. One begun on an earlier connection, or quiet for a
-                    // while, lost its sender.
-                    && (t.status != TransferStatus::Transferring
-                        || t.owner_session.is_some_and(|o| Some(o) != session)
-                        || t.last_active_at.elapsed() > ADOPT_IDLE)
+                    // Queued means an announce already claimed it.
+                    && t.status != TransferStatus::Queued
+                    && match (t.status.clone(), t.owner_session, session) {
+                        (TransferStatus::Transferring, Some(owner), Some(now)) => {
+                            // Still moving on this very connection: a send that
+                            // is alive, so this announce is a second copy of it.
+                            // Begun on an earlier connection: its sender is gone.
+                            owner != now
+                        }
+                        (TransferStatus::Transferring, ..) => {
+                            t.last_active_at.elapsed() > ADOPT_IDLE
+                        }
+                        _ => true,
+                    }
             })
             .max_by_key(|t| t.received_chunk_count)
             .map(|t| t.transfer_id)?;
         let mut t = self.inbound.remove(&old_tid)?;
         t.transfer_id = new_tid;
         t.meta.transfer_id = new_tid;
-        t.status = TransferStatus::Pending;
+        // Claimed: no other announce may take it before it starts.
+        t.status = TransferStatus::Queued;
         t.file_handle = None;
         self.inbound.insert(new_tid, t);
         if let Some(path) = self.resume_record_path(&old_tid) {
@@ -2404,6 +2416,9 @@ mod tests {
 
         assert_eq!(mgr.adopt_by_identity(&meta, sender, Some(2)), Some(old));
         assert!(mgr.get_inbound(&old).is_none());
+        // Claimed: a third announce of the same file cannot take it too.
+        let third = meta_for([3u8; 16], "film.bin", data.len());
+        assert!(mgr.adopt_by_identity(&third, sender, Some(2)).is_none());
         mgr.register_inbound(meta, sender, "Phone".into()).unwrap();
         assert_eq!(mgr.accept_inbound_or_resume(&new, Some(2)).unwrap(), 2);
         // The saved record follows the transfer.
@@ -2435,9 +2450,31 @@ mod tests {
         let (old, new) = (new, [3u8; 16]);
         let meta = meta_for(new, "a.bin", data.len());
         mgr.accept_inbound_or_resume(&old, Some(2)).unwrap();
+        // Quiet for a long time on this very connection (its sender paused):
+        // still alive, so a second send of the file does not take it over.
+        mgr.get_inbound_mut(&old).unwrap().last_active_at =
+            Instant::now() - std::time::Duration::from_secs(120);
+        assert!(mgr.adopt_by_identity(&meta, sender, Some(2)).is_none());
         // Paused by its user: not ours to restart.
         mgr.get_inbound_mut(&old).unwrap().status = TransferStatus::Pending;
         mgr.get_inbound_mut(&old).unwrap().paused = true;
+        assert!(mgr.adopt_by_identity(&meta, sender, Some(2)).is_none());
+    }
+
+    #[test]
+    fn a_copy_with_every_chunk_in_is_not_taken_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let (save, state) = (dir.path().join("downloads"), dir.path().join("resume"));
+        let data: Vec<u8> = vec![9u8; FILE_CHUNK_SIZE + 5];
+        let sender = Uuid::new_v4();
+        let (old, new) = ([1u8; 16], [2u8; 16]);
+        let mut mgr = FileTransferManager::with_resume_dir(save, state);
+        mgr.register_inbound(meta_for(old, "a.bin", data.len()), sender, "Phone".into())
+            .unwrap();
+        mgr.accept_inbound_or_resume(&old, Some(1)).unwrap();
+        receive(&mut mgr, &old, &data, 0, 2);
+        mgr.pause_all_for_device(sender);
+        let meta = meta_for(new, "a.bin", data.len());
         assert!(mgr.adopt_by_identity(&meta, sender, Some(2)).is_none());
     }
 
