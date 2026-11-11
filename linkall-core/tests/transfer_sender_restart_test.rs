@@ -11,25 +11,55 @@ use uuid::Uuid;
 
 const CHUNK: u64 = 4 * 1024 * 1024;
 
-async fn send(engine: &linkall_core::engine::Engine, src: std::path::PathBuf, to: Uuid) {
-    engine
-        .send_file_path(
-            src,
-            "film.bin".into(),
-            "application/octet-stream".into(),
-            Some(to),
-            None,
-            false,
-            1,
-        )
-        .await
-        .unwrap();
+/// Sends `src` to `to`, from its path or from an open handle: an Android
+/// phone sends from a content-provider handle and has no path to reopen.
+async fn send(
+    engine: &linkall_core::engine::Engine,
+    src: std::path::PathBuf,
+    to: Uuid,
+    from_handle: bool,
+) {
+    if from_handle {
+        let file = std::fs::File::open(&src).unwrap();
+        engine
+            .send_open_file(
+                file,
+                "film.bin".into(),
+                "application/octet-stream".into(),
+                Some(to),
+            )
+            .await
+            .unwrap();
+    } else {
+        engine
+            .send_file_path(
+                src,
+                "film.bin".into(),
+                "application/octet-stream".into(),
+                Some(to),
+                None,
+                false,
+                1,
+            )
+            .await
+            .unwrap();
+    }
 }
 
 /// The phone kills the app part-way through sending a large file. The user
 /// sends it again: the computer keeps what it had and asks only for the rest.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_sent_file_continues_after_the_sender_restarts() {
+    sender_restart(false).await;
+}
+
+/// The same, sending from an open file handle as the phone does.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_file_sent_from_a_handle_continues_after_the_sender_restarts() {
+    sender_restart(true).await;
+}
+
+async fn sender_restart(from_handle: bool) {
     let tmp = TempDir::new().unwrap();
     let (a_id, b_id) = (Uuid::new_v4(), Uuid::new_v4());
     trusts(&tmp, "a", b_id, "NodeB", "b");
@@ -43,7 +73,7 @@ async fn a_sent_file_continues_after_the_sender_restarts() {
         .collect();
     let src = tmp.path().join("film.bin");
     std::fs::write(&src, &data).unwrap();
-    send(&a.engine, src.clone(), b_id).await;
+    send(&a.engine, src.clone(), b_id, from_handle).await;
 
     loop {
         let event = timeout(Duration::from_secs(20), b.events.recv())
@@ -69,7 +99,7 @@ async fn a_sent_file_continues_after_the_sender_restarts() {
     // The sender is back and sends the same file again, under a new id.
     let a = start_node(twin_config(&tmp, "a", a_id, "NodeA")).await;
     connect(&a, &b).await;
-    send(&a.engine, src, b_id).await;
+    send(&a.engine, src, b_id, from_handle).await;
 
     let mut least_seen = u64::MAX;
     let dest = loop {
