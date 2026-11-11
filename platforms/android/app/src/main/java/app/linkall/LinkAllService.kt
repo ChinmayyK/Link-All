@@ -2904,17 +2904,25 @@ class LinkAllService : Service() {
                 put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, sourceFile.name)
                 put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType)
                 put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Link All")
+                // Hidden from other apps until the copy is whole.
+                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues) ?: return null
             try {
-                resolver.openOutputStream(uri)?.use { outStream ->
+                val out = resolver.openOutputStream(uri) ?: throw java.io.IOException("no output stream for $uri")
+                out.use { outStream ->
                     java.io.FileInputStream(sourceFile).use { inStream ->
                         inStream.copyTo(outStream)
                     }
                 }
+                resolver.update(uri, android.content.ContentValues().apply {
+                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
+                }, null, null)
                 return uri.toString()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to copy file to public Downloads using MediaStore", e)
+                // A disk-full copy would otherwise leave a cut-short file in Downloads.
+                runCatching { resolver.delete(uri, null, null) }
                 return null
             }
         } else {
@@ -2937,6 +2945,7 @@ class LinkAllService : Service() {
                 return uri.toString()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to copy file to public Downloads using file APIs", e)
+                runCatching { destFile.delete() }
                 return null
             }
         }
