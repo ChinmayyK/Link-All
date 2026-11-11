@@ -3062,8 +3062,15 @@ class LinkAllService : Service() {
         if (pfd != null) {
             val size = pfd.statSize
             if (size >= 0) {
-                // Rust owns the descriptor from here and closes it.
-                val tid = withEngine { live -> LinkAllJni.sendFileFd(live, pfd.detachFd(), displayName, mime, targetDeviceId) }
+                // Rust owns the descriptor once it is detached and closes it.
+                var handedOver = false
+                val tid = withEngine { live ->
+                    val fd = pfd.detachFd()
+                    handedOver = true
+                    LinkAllJni.sendFileFd(live, fd, displayName, mime, targetDeviceId)
+                }
+                // No engine to take it: close it here, or it stays open until a GC.
+                if (!handedOver) runCatching { pfd.close() }
                 return tid?.let { SentSharedFile(it, displayName, size, direct = true) }
             }
             runCatching { pfd.close() }
