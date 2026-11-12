@@ -49,6 +49,32 @@ To solve this, Link All implements **Mesh-Aware Deduplication**:
 2. **Peer Windows**: Maintains a `HashMap<Uuid, PeerWindow>` tracking what payload hash was sent/received from which specific peer within a 5-second sliding window.
 3. **Echo Suppression**: The `should_apply(from_peer, hash)` method checks the peer windows. If peer B sends a hash that A just recently broadcast to the mesh, A silently drops it, suppressing the echo without disrupting new local copies.
 
+## 3a. File Transfer Resume (`file_transfer.rs`)
+
+A file goes on from where it stopped in these cases. The receiver decides; the
+sender only honours `resume_from_chunk` in `FileTransferAccept`.
+
+1. **Connection dropped, same apps.** The sender re-announces the same
+   `transfer_id`. `register_inbound` finds the paused copy and resumes it.
+2. **Receiver app restarted.** Each accepted transfer leaves a record in
+   `data_dir/resume/` (device, name, size, partial path). Nothing is written per
+   chunk; how much arrived is read from the partial file. On the next announce
+   `take_resumable` finds the record, the engine hashes the partial off the
+   reader (`rehash_partial`, with the id marked in `resuming` so a duplicate
+   announce waits) and `restore_inbound` puts it back. Records last 7 days.
+3. **Sender app restarted** (or the file is simply sent again). The new send has
+   a new `transfer_id`, so ids cannot match. A single file is matched by
+   sending device, name and size instead: `adopt_by_identity` for a copy still in
+   memory, `resumable_by_identity` for a saved one. The copy moves to the new id
+   and is queued at once (the claim), so a second announce cannot take it. A
+   copy still moving on the same connection, paused by its user, complete, or of
+   one chunk is never taken. Folder items are not matched. The sender rereads
+   and rehashes the delivered prefix; if the file changed in the meantime the
+   final SHA-256 fails the transfer and the next send starts over.
+
+No wire change is involved, so older apps keep working: they simply never match
+by identity.
+
 ## 4. IPC & CLI Interfaces (`ipc.rs`)
 
 The background daemon exposes a local UNIX Domain Socket (macOS/Linux) or Named Pipe (Windows) for platform UI wrappers and the `linkall-cli` to interact with.
