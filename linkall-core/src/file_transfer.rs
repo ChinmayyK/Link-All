@@ -1964,6 +1964,34 @@ pub fn is_folder_item(file_name: &str) -> bool {
 /// 3. Strip leading dots to avoid hidden files (e.g. `.bashrc`).
 /// 4. If the result is empty or is a reserved name, substitute "file".
 pub fn sanitize_file_name(name: &str) -> String {
+    shorten_file_name(sanitize_unbounded(name))
+}
+
+/// Longest name kept, in bytes. File systems refuse a name over 255 bytes
+/// (Android and Linux ext4, APFS), and the partial file adds
+/// [`PARTIAL_FILE_SUFFIX`] and a possible " (2)" to it, so stop well short.
+const MAX_FILE_NAME_BYTES: usize = 180;
+
+/// Cut a name to [`MAX_FILE_NAME_BYTES`] on a character boundary, keeping a
+/// short extension so the file still opens with the right app. Without this
+/// a peer sending a long name made the receive fail at "creating partial
+/// download file".
+fn shorten_file_name(name: String) -> String {
+    if name.len() <= MAX_FILE_NAME_BYTES {
+        return name;
+    }
+    let ext = match name.rfind('.') {
+        Some(i) if i > 0 && name.len() - i <= 16 => &name[i..],
+        _ => "",
+    };
+    let mut end = MAX_FILE_NAME_BYTES - ext.len();
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{}", name[..end].trim_end_matches(['.', ' ']), ext)
+}
+
+fn sanitize_unbounded(name: &str) -> String {
     // Take the basename only.
     let base = std::path::Path::new(name)
         .file_name()
@@ -2689,6 +2717,23 @@ mod tests {
         assert_eq!(sanitize_file_name("\"draft\" <v2>.txt"), "_draft_ _v2_.txt");
         assert_eq!(sanitize_file_name("a|b*c.txt"), "a_b_c.txt");
         assert_eq!(sanitize_file_name("tab\there.txt"), "tab_here.txt");
+    }
+
+    #[test]
+    fn sanitize_file_name_cuts_a_long_name_and_keeps_the_extension() {
+        let long = format!("{}.pdf", "a".repeat(300));
+        let out = sanitize_file_name(&long);
+        assert!(out.len() <= MAX_FILE_NAME_BYTES);
+        assert!(out.ends_with(".pdf"));
+        // Multi-byte characters are never cut in half.
+        let wide = format!("{}.txt", "é".repeat(200));
+        let out = sanitize_file_name(&wide);
+        assert!(out.len() <= MAX_FILE_NAME_BYTES && out.ends_with(".txt"));
+        // A long "extension" is not kept whole.
+        let odd = format!("a.{}", "b".repeat(400));
+        assert!(sanitize_file_name(&odd).len() <= MAX_FILE_NAME_BYTES);
+        // Short names are untouched.
+        assert_eq!(sanitize_file_name("notes.txt"), "notes.txt");
     }
 
     #[test]
