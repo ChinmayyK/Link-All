@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---------|-----------|
-| 1.2.x   | ✅ Yes    |
-| < 0.1   | ❌ No     |
+| 2.1.x   | ✅ Yes    |
+| < 2.1   | ❌ No: update to the latest release |
 
 ---
 
