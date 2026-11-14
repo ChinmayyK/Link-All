@@ -340,6 +340,13 @@ pub(crate) async fn read_outbound_chunks(
     {
         let mut mgr = shared.file_transfers.lock().await;
         let t = mgr.get_outbound_mut(&transfer_id)?;
+        // The read ran without the lock. If the connection dropped and a
+        // resume started a newer send loop meanwhile, this loop's checksum
+        // state and chunks are stale: restoring them would overwrite the
+        // newer loop's checksum and move the cursor back.
+        if !t.is_send_run(send_run) {
+            return None;
+        }
         if let Some((f, h)) = io_ctx {
             t.restore_io_context(f, h);
         }
