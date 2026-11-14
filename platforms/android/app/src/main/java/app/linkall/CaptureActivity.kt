@@ -119,7 +119,8 @@ class CaptureActivity : Activity() {
         thread {
             val name = "LinkAll Capture ${SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())}.jpg"
             val uri: Uri = FileProvider.getUriForFile(app, "${app.packageName}.fileprovider", toSend)
-            app.startService(
+            val started = LinkAllService.startSafely(
+                app,
                 Intent(app, LinkAllService::class.java).apply {
                     action = LinkAllService.ACTION_PUSH_SHARED_URI
                     putExtra(LinkAllService.EXTRA_SHARED_URI, uri.toString())
@@ -128,7 +129,12 @@ class CaptureActivity : Activity() {
                 }
             )
             runOnUiThread {
-                Toast.makeText(app, "Sending the picture to your computer", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    app,
+                    if (started) "Sending the picture to your computer"
+                    else "Link All couldn't start. Open the app and try again.",
+                    Toast.LENGTH_SHORT
+                ).show()
                 finish()
             }
         }

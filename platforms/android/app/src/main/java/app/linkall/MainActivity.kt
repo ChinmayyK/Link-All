@@ -940,7 +940,7 @@ class MainActivity : ComponentActivity() {
             val readPhone = permissions.indexOf(Manifest.permission.READ_PHONE_STATE)
             if (readPhone >= 0 &&
                 grantResults[readPhone] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                startService(Intent(this, LinkAllService::class.java))
+                LinkAllService.startSafely(this, Intent(this, LinkAllService::class.java))
             }
         } else if (requestCode == 1002) {
             LinkAllService.startSafely(this, Intent(this, LinkAllService::class.java).apply {
