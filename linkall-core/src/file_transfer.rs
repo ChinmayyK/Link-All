@@ -459,6 +459,12 @@ impl OutboundTransfer {
     /// Called when receiver acks chunks up to `last_confirmed`.
     pub fn on_chunk_ack(&mut self, last_confirmed: u32) {
         self.last_active_at = Instant::now();
+        // The number comes from the peer. A chunk the file does not have is
+        // wrong, and `u32::MAX` overflowed the "+ 1" in progress and resume,
+        // which restarted the file from chunk 0.
+        if last_confirmed >= self.total_chunks {
+            return;
+        }
         self.last_acked_chunk = Some(last_confirmed);
         // Keep the confirmed chunk's own state: a resume restarts right after it.
         while self
@@ -2800,6 +2806,20 @@ mod tests {
                 CompressionVerdict::SkipRestOfTransfer
             );
         }
+    }
+
+    #[test]
+    fn an_ack_for_a_chunk_the_file_lacks_is_ignored() {
+        let data = vec![7u8; 2 * FILE_CHUNK_SIZE + 5];
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("f.bin");
+        std::fs::write(&path, &data).unwrap();
+        let mut t = OutboundTransfer::from_path(path, None, make_meta(&data), None).unwrap();
+        t.on_chunk_ack(1);
+        t.on_chunk_ack(u32::MAX);
+        t.on_chunk_ack(3);
+        assert_eq!(t.last_acked_chunk, Some(1));
+        let _ = t.progress();
     }
 
     #[test]
