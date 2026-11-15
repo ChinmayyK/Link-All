@@ -302,7 +302,7 @@ impl Engine {
                     t.resume_from(resume_chunk);
                     was_outbound = true;
                     bg_send_run = t.start_send_run();
-                    target_device = t.target_device;
+                    target_device = t.recipient();
                 }
             } else if let Some(t) = mgr.get_inbound_mut(&transfer_id) {
                 t.paused = false;

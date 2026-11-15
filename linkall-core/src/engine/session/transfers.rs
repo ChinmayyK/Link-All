@@ -279,6 +279,25 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                 tracing::warn!(peer_id = %peer_id, "ignoring FileTransferAccept for a transfer not sent to this peer");
                 return Flow::Continue;
             }
+            if accepted {
+                let claimed = shared
+                    .file_transfers
+                    .lock()
+                    .await
+                    .get_outbound_mut(&transfer_id)
+                    .is_some_and(|t| t.claim(peer_id));
+                if !claimed {
+                    // Sent to every device, and another one has it.
+                    let _ = ctx
+                        .outbox_tx
+                        .send(AppMessage::FileTransferCancel {
+                            transfer_id,
+                            reason: "This file is already being sent to another device".into(),
+                        })
+                        .await;
+                    return Flow::Continue;
+                }
+            }
             if !accepted {
                 let mut mgr = shared.file_transfers.lock().await;
                 // The receiver declined a folder: send none of the rest.
@@ -670,7 +689,7 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                         // Same as a local resume: before the accept, the accept
                         // starts the sending; after it, restart after the last
                         // chunk the receiver confirmed.
-                        if t.is_accepted() {
+                        if t.is_accepted() && t.recipient().is_none_or(|r| r == peer_id) {
                             let resume_chunk = t.last_acked_chunk.map(|c| c + 1).unwrap_or(0);
                             t.resume_from(resume_chunk);
                             was_outbound = true;

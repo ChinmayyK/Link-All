@@ -172,6 +172,10 @@ pub struct OutboundTransfer {
     /// loop left over from a dropped connection could read one more batch
     /// after a resume rewound `next_chunk`, skipping those chunks for good.
     send_run: u32,
+    /// The device that accepted a transfer sent to every device. Sending
+    /// keeps one read position and checksum, so a second device accepting
+    /// would restart the first one's file and both ended up with a broken copy.
+    claimed_by: Option<Uuid>,
     /// Checksum state after each chunk the receiver has not confirmed yet,
     /// so a resume can rewind to the last confirmed chunk without hashing
     /// the whole delivered prefix again (most of a 12 GB file at 95%).
@@ -215,6 +219,7 @@ impl OutboundTransfer {
             consecutive_poor_compression: 0,
             rehash_chunks: 0,
             send_run: 0,
+            claimed_by: None,
             hash_checkpoints: Default::default(),
             final_checksum: None,
         }
@@ -250,6 +255,7 @@ impl OutboundTransfer {
             consecutive_poor_compression: 0,
             rehash_chunks: 0,
             send_run: 0,
+            claimed_by: None,
             hash_checkpoints: Default::default(),
             final_checksum: None,
         })
@@ -492,6 +498,25 @@ impl OutboundTransfer {
             self.status,
             TransferStatus::Pending | TransferStatus::Queued
         )
+    }
+
+    /// The one device this transfer is being sent to: the one it was
+    /// addressed to, or else the one that accepted it.
+    pub fn recipient(&self) -> Option<Uuid> {
+        self.target_device.or(self.claimed_by)
+    }
+
+    /// Whether `peer` may send this transfer on: the first device to accept
+    /// keeps it, a later one is refused. A transfer sent to one device is
+    /// always that device's.
+    pub fn claim(&mut self, peer: Uuid) -> bool {
+        match self.claimed_by {
+            Some(owner) => owner == peer,
+            None => {
+                self.claimed_by = Some(peer);
+                true
+            }
+        }
     }
 
     /// Claims the transfer for a new send loop; see `send_run`.
@@ -2806,6 +2831,19 @@ mod tests {
                 CompressionVerdict::SkipRestOfTransfer
             );
         }
+    }
+
+    #[test]
+    fn the_first_device_to_accept_keeps_a_transfer_sent_to_all() {
+        let data = vec![1u8; 10];
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("f.bin");
+        std::fs::write(&path, &data).unwrap();
+        let mut t = OutboundTransfer::from_path(path, None, make_meta(&data), None).unwrap();
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        assert!(t.claim(a));
+        assert!(t.claim(a), "the same device may resume");
+        assert!(!t.claim(b));
     }
 
     #[test]
