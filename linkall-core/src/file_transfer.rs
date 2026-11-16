@@ -846,6 +846,18 @@ impl InboundTransfer {
                 data.len(),
                 FILE_CHUNK_SIZE
             );
+        } else {
+            // The last chunk holds exactly what is left of the announced size.
+            let expected = self
+                .meta
+                .size_bytes
+                .saturating_sub(chunk_index as u64 * FILE_CHUNK_SIZE as u64);
+            anyhow::ensure!(
+                data.len() as u64 == expected,
+                "final chunk size {} != expected {}",
+                data.len(),
+                expected
+            );
         }
         if chunk_index < self.received_chunk_count {
             return Ok(self.progress_snapshot());
