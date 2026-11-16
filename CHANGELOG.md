@@ -17,6 +17,9 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **All:** Pairing no longer waits while the computer lists its network cards, and a paired device reconnecting no longer rewrites the trust file.
 - **All:** The app gives back the memory it held for file chunks half a minute after a transfer.
 - **Android:** Starting the service while the app is in the background no longer crashes the app on Android 12 and later.
+- **All:** A file with a very long name (over 180 bytes) arrives under a shortened name, keeping its extension, instead of failing.
+- **All:** A file sent to every device at once now goes to the first device that accepts it. Before, a second device accepting broke both copies; the second device is told the file is taken.
+- **All:** After a dropped link and a quick reconnect, the sender no longer sometimes sends a bad checksum for a good file. A bad acknowledgement from a peer can no longer restart a file from the start.
 - **Android (Google Play):** The native library is 16 KB page aligned, as Play requires for apps targeting Android 15 and later.
 
 ## [2.1.0] - 2026-10-27
