@@ -274,7 +274,7 @@ pub(crate) async fn read_outbound_chunks(
             tracing::warn!(error = %e, "failed to read outbound file chunks");
             let target = {
                 let mut mgr = shared.file_transfers.lock().await;
-                let target = mgr.get_outbound(&transfer_id).and_then(|t| t.target_device);
+                let target = mgr.get_outbound(&transfer_id).and_then(|t| t.recipient());
                 mgr.cancel_outbound(&transfer_id);
                 target
             };
@@ -306,7 +306,7 @@ pub(crate) async fn read_outbound_chunks(
             tracing::warn!(error = %e, "failed to read outbound file chunks");
             let target = {
                 let mut mgr = shared.file_transfers.lock().await;
-                let target = mgr.get_outbound(&transfer_id).and_then(|t| t.target_device);
+                let target = mgr.get_outbound(&transfer_id).and_then(|t| t.recipient());
                 mgr.cancel_outbound(&transfer_id);
                 target
             };
