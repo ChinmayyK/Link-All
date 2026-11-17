@@ -8,7 +8,7 @@
 //!
 //! # Sub-500 ms propagation budget
 //! - mDNS resolution: ~10–50 ms (already running)
-//! - TCP connect:      ~1 ms on LAN (timeout: 5 s)
+//! - TCP connect:      ~1 ms on LAN (timeout: 2 s)
 //! - Handshake:        ~5–20 ms (2 RTT)
 //! - Encrypt + send:   ~1 ms
 //! - Total:            ~20–80 ms ✓
@@ -147,7 +147,7 @@ const SOCKET_BUFFER_PREFERRED: usize = 16 * 1024 * 1024; // 16 MB — room for m
 /// Open an outbound TCP connection with timeout and keepalive.
 ///
 /// v3 fixes applied here:
-///   • Wrapped in `tokio::time::timeout` (CONNECT_TIMEOUT = 5 s) so a
+///   • Wrapped in `tokio::time::timeout` (CONNECT_TIMEOUT = 2 s) so a
 ///     dead-machine / firewall-drop stale mDNS entry can't hang forever.
 ///   • `set_nodelay(true)` — previously only set on the server accept path.
 ///   • `SO_KEEPALIVE` via `socket2` so silently-dropped Wi-Fi connections
