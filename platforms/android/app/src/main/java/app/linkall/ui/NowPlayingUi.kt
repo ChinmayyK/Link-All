@@ -110,7 +110,7 @@ private fun rememberCover(item: NowPlayingItem): ImageBitmap? {
     val cover by produceState<ImageBitmap?>(null, key) {
         value = withContext(Dispatchers.IO) {
             LinkAllService.withLiveEngine { LinkAllJni.nowPlayingArt(it, item.deviceId) }
-                ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                ?.let { app.linkall.BoundedImage.decode(it) }
                 ?.asImageBitmap()
         }
     }

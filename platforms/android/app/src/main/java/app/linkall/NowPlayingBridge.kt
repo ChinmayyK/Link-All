@@ -220,7 +220,7 @@ class NowPlayingBridge(private val context: Context) {
         if (key != remoteTrackKey) {
             remoteTrackKey = key
             remoteArt = LinkAllService.withLiveEngine { LinkAllJni.nowPlayingArt(it, device) }
-                ?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                ?.let { BoundedImage.decode(it) }
         }
         session.setMetadata(
             MediaMetadata.Builder()
