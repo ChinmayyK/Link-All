@@ -136,7 +136,9 @@ impl Engine {
     ) -> Result<()> {
         let transfer_id = meta.transfer_id;
         let announce = AppMessage::FileTransferAnnounce { meta };
-        let peers = self.shared.peer_manager.all_connected_senders();
+        // Name and size go only to paired devices, never to one that merely
+        // connected and is not trusted.
+        let peers = self.shared.peer_manager.all_trusted_senders();
         let mut announced_to = 0usize;
         for (peer_id, tx) in peers {
             let should_send = match target_device {
