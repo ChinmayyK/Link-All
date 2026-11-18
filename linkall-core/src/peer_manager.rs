@@ -1282,6 +1282,17 @@ impl PeerManager {
         self.live.get(&device_id).map(|s| s.sender.clone())
     }
 
+    /// Like [`sender`](Self::sender), but only for a paired device. For
+    /// requests a user aims at one device (browse, open a URL, a file action):
+    /// they leave this device only for a trusted peer, whatever the caller did.
+    pub fn trusted_sender(&self, device_id: Uuid) -> Option<mpsc::Sender<AppMessage>> {
+        let trusted = self
+            .store
+            .get(&device_id)
+            .is_some_and(|r| r.value().trusted);
+        trusted.then(|| self.sender(device_id)).flatten()
+    }
+
     pub fn file_sender(&self, device_id: Uuid) -> Option<mpsc::Sender<AppMessage>> {
         self.live.get(&device_id).map(|s| s.file_sender.clone())
     }
@@ -1616,6 +1627,30 @@ mod tests {
         assert_eq!(manager.active_senders().len(), 0);
         manager.set_sync_enabled(id, true).unwrap();
         assert_eq!(manager.active_senders().len(), 1);
+    }
+
+    #[test]
+    fn trusted_sender_is_only_for_a_paired_device() {
+        let file = NamedTempFile::new().unwrap();
+        let manager = PeerManager::load(file.path()).unwrap();
+        let addr = SocketAddr::from(([192, 168, 1, 10], 47823));
+        let mut ids = Vec::new();
+        for trusted in [true, false] {
+            let id = Uuid::new_v4();
+            manager
+                .upsert_peer(id, "Dev".into(), addr, trusted, DiscoverySource::Mdns)
+                .unwrap();
+            let (tx, _rx) = mpsc::channel(1);
+            let (stop, _stop_rx) = oneshot::channel();
+            manager
+                .replace_live_session(Uuid::nil(), id, trusted, addr, tx.clone(), tx, stop)
+                .unwrap();
+            ids.push(id);
+        }
+        assert!(manager.trusted_sender(ids[0]).is_some());
+        assert!(manager.sender(ids[1]).is_some());
+        assert!(manager.trusted_sender(ids[1]).is_none());
+        assert!(manager.trusted_sender(Uuid::new_v4()).is_none());
     }
 
     #[test]

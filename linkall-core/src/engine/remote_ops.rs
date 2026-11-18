@@ -26,12 +26,7 @@ impl Engine {
             offset,
             limit,
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             tx.send(msg).await.is_ok()
         } else {
             false
@@ -54,12 +49,7 @@ impl Engine {
             total_matching,
             error,
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             let _ = tx.send(msg).await;
         }
     }
@@ -77,12 +67,7 @@ impl Engine {
             file_id,
             size_px,
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             tx.send(msg).await.is_ok()
         } else {
             false
@@ -103,12 +88,7 @@ impl Engine {
             data,
             error,
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             let _ = tx.send(msg).await;
         }
     }
@@ -124,12 +104,7 @@ impl Engine {
             origin_device: self.shared.config.device_id,
             file_id,
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             let _ = tx.send(msg).await;
         }
     }
@@ -146,12 +121,7 @@ impl Engine {
             file_id,
             new_name,
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             let _ = tx.send(msg).await;
         }
     }
@@ -166,12 +136,7 @@ impl Engine {
             origin_device: self.shared.config.device_id,
             origin_device_name: self.shared.config.device_name.clone(),
         };
-        let peers = self.shared.peer_manager.all_connected_senders();
-        if let Some(tx) = peers
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
-        {
+        if let Some(tx) = self.shared.peer_manager.trusted_sender(target_device) {
             let _ = tx.send(msg).await;
         }
     }
@@ -325,10 +290,7 @@ impl Engine {
         }
         self.shared
             .peer_manager
-            .all_connected_senders()
-            .into_iter()
-            .find(|(id, _)| *id == target_device)
-            .map(|(_, tx)| tx)
+            .trusted_sender(target_device)
             .ok_or_else(|| "That computer isn't connected.".to_string())
     }
 
