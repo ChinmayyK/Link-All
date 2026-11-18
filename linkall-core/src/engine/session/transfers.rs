@@ -300,6 +300,24 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
             }
             if !accepted {
                 let mut mgr = shared.file_transfers.lock().await;
+                // Sent to every device: one device saying no ends only its own
+                // offer. The others may still take the file.
+                if mgr
+                    .get_outbound(&transfer_id)
+                    .is_some_and(|t| t.target_device.is_none())
+                {
+                    drop(mgr);
+                    let _ = shared
+                        .event_tx
+                        .send(EngineEvent::FileTransferFailed {
+                            in_folder: false,
+                            transfer_id,
+                            from_device: peer_id,
+                            reason: reject_reason.unwrap_or_else(|| "rejected".into()),
+                        })
+                        .await;
+                    return Flow::Continue;
+                }
                 // The receiver declined a folder: send none of the rest.
                 if let Some(batch_id) = mgr.folder_of(&transfer_id) {
                     shared
