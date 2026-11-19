@@ -2929,7 +2929,15 @@ class LinkAllService : Service() {
             // For Android 9 and below, write directly using file system
             val destDir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Link All")
             destDir.mkdirs()
-            val destFile = File(destDir, sourceFile.name)
+            // MediaStore renames a clash on Android 10 and later; writing straight
+            // to disk replaced the earlier file of the same name.
+            var destFile = File(destDir, sourceFile.name)
+            var n = 2
+            while (destFile.exists()) {
+                val suffix = sourceFile.extension.takeIf { it.isNotBlank() }?.let { ".$it" }.orEmpty()
+                destFile = File(destDir, "${sourceFile.nameWithoutExtension} ($n)$suffix")
+                n++
+            }
             try {
                 java.io.FileInputStream(sourceFile).use { inStream ->
                     java.io.FileOutputStream(destFile).use { outStream ->
