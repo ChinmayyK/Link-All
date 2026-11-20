@@ -178,6 +178,15 @@ fun SettingsTab(
                             CategoryRow(c, Icons.Outlined.BatteryChargingFull, Tone.Amber, "Battery & permissions", "Keep Link All running in the background") { page = "permissions" }
                             Hairline(c)
                             CategoryRow(c, Icons.Outlined.Tune, Tone.Neutral, "Advanced", "Scan, disconnect all, diagnostics, stop") { page = "advanced" }
+                            Hairline(c)
+                            CategoryRow(c, Icons.Outlined.Lock, Tone.Neutral, "Privacy policy", "What Link All handles and where it goes") {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(PRIVACY_POLICY_URL))
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -320,6 +329,9 @@ private fun settingsTitle(page: String) = when (page) {
 }
 
 /** A settings category: tinted icon, name, what's on now, and its page on a tap. */
+/** The page the Google Play listing links to; Play also wants it inside the app. */
+private const val PRIVACY_POLICY_URL = "https://linkall.chinmaykudalkar.com/privacy"
+
 @Composable
 private fun CategoryRow(c: DdColors, icon: androidx.compose.ui.graphics.vector.ImageVector, tone: Tone, title: String, summary: String, onClick: () -> Unit) {
     val (fg, bg) = c.tone(tone)
