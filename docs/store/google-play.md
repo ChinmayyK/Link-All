@@ -53,6 +53,8 @@ Productivity, Tools, File transfer, Clipboard, Utilities
 Website: https://linkall.chinmaykudalkar.com
 Email: your support address
 Privacy policy: https://linkall.chinmaykudalkar.com/privacy
+Build the page with `LINKALL_SUPPORT_EMAIL=<address> python3 scripts/privacy-html.py`
+(writes `docs/store/privacy.html` from `privacy-policy.md`) and host it there.
 
 ## Graphics
 - App icon: 512×512 PNG (docs/store/google-play/icon-512.png)
