@@ -2894,70 +2894,8 @@ class LinkAllService : Service() {
         return File(base, "incoming").also { it.mkdirs() }
     }
 
-    private fun saveFileToPublicDownloads(sourceFile: File): String? {
-        if (!sourceFile.exists()) return null
-        val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(sourceFile.extension.lowercase()) ?: "*/*"
-        
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val resolver = contentResolver
-            val contentValues = android.content.ContentValues().apply {
-                put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, sourceFile.name)
-                put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mimeType)
-                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/Link All")
-                // Hidden from other apps until the copy is whole.
-                put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
-            }
-            val uri = resolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues) ?: return null
-            try {
-                val out = resolver.openOutputStream(uri) ?: throw java.io.IOException("no output stream for $uri")
-                out.use { outStream ->
-                    java.io.FileInputStream(sourceFile).use { inStream ->
-                        inStream.copyTo(outStream)
-                    }
-                }
-                resolver.update(uri, android.content.ContentValues().apply {
-                    put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
-                }, null, null)
-                return uri.toString()
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to copy file to public Downloads using MediaStore", e)
-                // A disk-full copy would otherwise leave a cut-short file in Downloads.
-                runCatching { resolver.delete(uri, null, null) }
-                return null
-            }
-        } else {
-            // For Android 9 and below, write directly using file system
-            val destDir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Link All")
-            destDir.mkdirs()
-            // MediaStore renames a clash on Android 10 and later; writing straight
-            // to disk replaced the earlier file of the same name.
-            var destFile = File(destDir, sourceFile.name)
-            var n = 2
-            while (destFile.exists()) {
-                val suffix = sourceFile.extension.takeIf { it.isNotBlank() }?.let { ".$it" }.orEmpty()
-                destFile = File(destDir, "${sourceFile.nameWithoutExtension} ($n)$suffix")
-                n++
-            }
-            try {
-                java.io.FileInputStream(sourceFile).use { inStream ->
-                    java.io.FileOutputStream(destFile).use { outStream ->
-                        inStream.copyTo(outStream)
-                    }
-                }
-                // Files written straight to disk stay invisible to gallery apps until scanned.
-                android.media.MediaScannerConnection.scanFile(this, arrayOf(destFile.absolutePath), arrayOf(mimeType), null)
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this, "$packageName.fileprovider",
-                    destFile
-                )
-                return uri.toString()
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to copy file to public Downloads using file APIs", e)
-                runCatching { destFile.delete() }
-                return null
-            }
-        }
-    }
+    private fun saveFileToPublicDownloads(sourceFile: File): String? =
+        PublicDownloads.save(this, sourceFile)
 
     private fun writeBinaryFile(
         name: String,
