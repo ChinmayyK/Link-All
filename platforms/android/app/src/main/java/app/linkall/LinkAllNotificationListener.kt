@@ -108,6 +108,12 @@ class LinkAllNotificationListener : NotificationListenerService() {
             }
         }
         
+        // An app that marks a notification secret (a banking app, a password
+        // manager) is saying its text must not show on a lock screen. Keep it
+        // off the computers too. A verification code was handled above, because
+        // the user turned that on by name.
+        if (notif.visibility == Notification.VISIBILITY_SECRET) return
+
         // Never log the content: it holds messages and one-time codes.
         Log.d(TAG, "Notification posted: pkg=$pkg")
         
