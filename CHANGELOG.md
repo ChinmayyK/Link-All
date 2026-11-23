@@ -21,7 +21,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - **All:** A file sent to every device at once now goes to the first device that accepts it. Before, a second device accepting broke both copies; the second device is told the file is taken.
 - **All:** The name and size of a file you send go only to paired devices. Before, a device that had connected but was not paired also received them. One device declining a file sent to every device no longer cancels it for the others.
 - **All:** After a dropped link and a quick reconnect, the sender no longer sometimes sends a bad checksum for a good file. A bad acknowledgement from a peer can no longer restart a file from the start.
+- **Android:** A notification its app marks secret (hidden on the lock screen) is no longer mirrored to your computers. Verification codes still go through when that feature is on.
+- **Android:** Arrows, the send button and row chevrons flip in right-to-left languages.
+- **Android 9 and older:** A received file no longer replaces a file of the same name in Downloads.
+- **Android:** Cover art from another device is decoded within a size limit, so a crafted picture cannot run the app out of memory.
 - **Android (Google Play):** The native library is 16 KB page aligned, as Play requires for apps targeting Android 15 and later.
+- **Android (Google Play):** Settings › System links to the privacy policy.
 
 ## [2.1.0] - 2026-10-27
 
