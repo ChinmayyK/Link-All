@@ -110,3 +110,18 @@ These need the Android build from the website; mention them only as "more on the
    no `debuggable` and all of `arm64-v8a`, `armeabi-v7a`, `x86_64`.
 6. Upload `mapping.txt` from `app/build/outputs/mapping/playRelease/` so crash
    reports are readable.
+
+## Before raising targetSdk past 36
+Link All is a local-network app: it listens on a TCP port, discovers devices
+over mDNS (NSD) and connects to peers by IP. Newer Android versions are
+putting local network access behind a runtime permission
+(`ACCESS_LOCAL_NETWORK`, enforced for apps that target the newest SDK). The
+app targets 36 today and needs nothing. When raising the target, read the
+current Android behaviour-change notes first, then:
+1. Declare the permission in `main/AndroidManifest.xml` (it is a normal
+   user-visible grant, so Play data-safety and the in-app explanation apply).
+2. Ask for it before the first scan, with a screen that says why ("to find
+   your computers on this Wi-Fi"), and handle a refusal: show the "can't see
+   devices" health message instead of an empty list.
+3. Re-run the emulator smoke test on the new API level: pairing, discovery,
+   a file send, and the foreground service with the screen off.
