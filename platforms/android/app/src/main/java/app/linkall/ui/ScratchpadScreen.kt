@@ -34,6 +34,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.automirrored.outlined.StickyNote2
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.activity.compose.BackHandler
@@ -528,7 +531,7 @@ private fun EmptyScratchpad(c: DdColors) {
         verticalArrangement = Arrangement.Center,
     ) {
         Box(Modifier.size(72.dp).clip(CircleShape).background(c.accentSoft), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.StickyNote2, contentDescription = null, tint = c.accent, modifier = Modifier.size(34.dp))
+            Icon(Icons.AutoMirrored.Outlined.StickyNote2, contentDescription = null, tint = c.accent, modifier = Modifier.size(34.dp))
         }
         Spacer(Modifier.height(18.dp))
         Text("Nothing here yet", style = DdType.title, color = c.text)
@@ -578,7 +581,7 @@ private fun Composer(c: DdColors, value: String, onChange: (String) -> Unit, onS
                 .clickable(enabled = ready, onClick = onSend),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Outlined.Send, contentDescription = "Add note", tint = if (ready) c.onAccent else c.textMuted, modifier = Modifier.size(20.dp))
+            Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Add note", tint = if (ready) c.onAccent else c.textMuted, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -665,7 +668,7 @@ private fun NoteCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    when (kind) { NoteKind.Link -> Icons.Outlined.Link; NoteKind.Code -> Icons.Outlined.Code; else -> Icons.Outlined.StickyNote2 },
+                    when (kind) { NoteKind.Link -> Icons.Outlined.Link; NoteKind.Code -> Icons.Outlined.Code; else -> Icons.AutoMirrored.Outlined.StickyNote2 },
                     contentDescription = null, tint = c.accent, modifier = Modifier.size(18.dp),
                 )
             }
@@ -798,7 +801,7 @@ private fun EditNoteDialog(c: DdColors, note: ScratchNote, onSave: (String) -> U
                 ActionPill(c, Icons.Outlined.Title, "Heading") { prefixLines("# ") }
                 ActionPill(c, Icons.Outlined.FormatBold, "Bold") { wrap("**") }
                 ActionPill(c, Icons.Outlined.Code, "Code") { wrap("`") }
-                ActionPill(c, Icons.Outlined.FormatListBulleted, "List") { prefixLines("- ") }
+                ActionPill(c, Icons.AutoMirrored.Outlined.FormatListBulleted, "List") { prefixLines("- ") }
             }
         }
     }

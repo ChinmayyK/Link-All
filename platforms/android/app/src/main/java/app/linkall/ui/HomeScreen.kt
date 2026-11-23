@@ -39,7 +39,7 @@ import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.NorthEast
@@ -618,7 +618,7 @@ private fun DeviceHomeCard(
                     )
                 }
             }
-            Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(22.dp))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(22.dp))
         }
         if (playing != null) {
             Spacer(Modifier.height(12.dp))
@@ -702,7 +702,7 @@ private fun CompactDeviceRow(
             asksUs -> PillButton(c, "Accept", filled = true, compact = true, onClick = onAccept)
             canPair -> PillButton(c, "Pair", filled = true, compact = true, onClick = onPair)
             waiting -> {}
-            else -> Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+            else -> Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
         }
     }
 }

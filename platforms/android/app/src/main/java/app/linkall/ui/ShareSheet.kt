@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.outlined.InsertDriveFile
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Check
@@ -90,13 +92,13 @@ private fun loadSharedItem(context: Context, uri: Uri): SharedItem {
 }
 
 private fun iconFor(mime: String?): ImageVector = when {
-    mime == null -> Icons.Outlined.InsertDriveFile
+    mime == null -> Icons.AutoMirrored.Outlined.InsertDriveFile
     mime.startsWith("image/") -> Icons.Outlined.Image
     mime.startsWith("video/") -> Icons.Outlined.Movie
     mime.startsWith("audio/") -> Icons.Outlined.MusicNote
     mime == "application/pdf" || mime.startsWith("text/") -> Icons.Outlined.Description
     mime.contains("zip") || mime.contains("compressed") -> Icons.Outlined.FolderZip
-    else -> Icons.Outlined.InsertDriveFile
+    else -> Icons.AutoMirrored.Outlined.InsertDriveFile
 }
 
 /** "2 photos", "1 video", "3 files" - named by kind when they all match. */
@@ -264,7 +266,7 @@ fun ShareSheet(
                             c,
                             text = if (target != null) "Send" else "Send to all",
                             filled = true,
-                            icon = Icons.Outlined.Send,
+                            icon = Icons.AutoMirrored.Outlined.Send,
                             modifier = Modifier.weight(1f),
                         ) {
                             val chosen = selected

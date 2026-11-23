@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.LinearProgressIndicator
@@ -204,7 +205,7 @@ private fun LinkedStep(c: DdColors, peer: PeerSnapshot, onSendSample: () -> Unit
             c,
             if (sent) "Sent. Check ${peer.name}" else "Send a test message",
             filled = !sent,
-            icon = if (sent) Icons.Outlined.Check else Icons.Outlined.Send,
+            icon = if (sent) Icons.Outlined.Check else Icons.AutoMirrored.Outlined.Send,
             modifier = Modifier.fillMaxWidth()
         ) {
             if (!sent) {

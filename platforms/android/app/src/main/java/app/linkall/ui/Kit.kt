@@ -5,6 +5,7 @@ package app.linkall.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.BasicTextField
@@ -20,7 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -153,7 +154,7 @@ internal fun SectionHeader(c: DdColors, title: String, meta: String?, onMore: ((
             ) {
                 Text("See all", style = DdType.small.copy(fontWeight = FontWeight.Medium), color = c.accent)
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Rounded.ArrowForward, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
+                Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = null, tint = c.accent, modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -290,7 +291,7 @@ internal fun ListRow(
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {
-        if (onClick != null) Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
+        if (onClick != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = c.textMuted, modifier = Modifier.size(20.dp))
     }
 ) {
     val haptic = LocalHapticFeedback.current

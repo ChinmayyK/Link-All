@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -219,7 +220,7 @@ internal fun RemoteBrowserScreen(isDark: Boolean, peer: PeerSnapshot, onClose: (
                         .semantics { contentDescription = "Back"; role = Role.Button },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null, tint = c.text, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
