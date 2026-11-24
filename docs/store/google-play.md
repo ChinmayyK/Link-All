@@ -98,8 +98,9 @@ These need the Android build from the website; mention them only as "more on the
 2. Build the native libraries with `scripts/build-android.sh`. Gradle refuses a
    64-bit library that is not 16 KB page aligned, which Play requires.
 3. Sign with the release keystore (`LINKALL_KEYSTORE`, `LINKALL_STORE_PASSWORD`,
-   `LINKALL_KEY_ALIAS`, `LINKALL_KEY_PASSWORD`). Without them the bundle is
-   signed with the public debug key and Play rejects it.
+   `LINKALL_KEY_ALIAS`, `LINKALL_KEY_PASSWORD`). Without them `bundlePlayRelease`
+   stops at once (it would be signed with the public debug key, which Play
+   rejects); `-PallowDebugSignedBundle` allows a local test bundle.
 4. `./gradlew :app:lintPlayRelease :app:bundlePlayRelease`. Upload
    `app/build/outputs/bundle/playRelease/app-play-release.aab`.
 5. Check the packaged libraries are 16 KB aligned and the build is not

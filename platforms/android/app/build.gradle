@@ -217,3 +217,15 @@ tasks.register('checkNativeLibrary') {
     }
 }
 tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'checkNativeLibrary' }
+
+// The bundle for Google Play must be signed with the release key. Without
+// LINKALL_KEYSTORE the build signs with the public debug key, and Play rejects
+// the upload only after the whole build. Stop before it starts.
+gradle.taskGraph.whenReady { graph ->
+    def uploading = graph.hasTask(':app:bundlePlayRelease')
+    if (uploading && System.getenv("LINKALL_KEYSTORE") == null && !project.hasProperty('allowDebugSignedBundle')) {
+        throw new GradleException(
+            "bundlePlayRelease needs the release key: set LINKALL_KEYSTORE, LINKALL_STORE_PASSWORD, " +
+            "LINKALL_KEY_ALIAS and LINKALL_KEY_PASSWORD. Pass -PallowDebugSignedBundle for a local test bundle.")
+    }
+}
