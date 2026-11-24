@@ -181,6 +181,9 @@ jobs:
         # The native library is not built here (it is not in git), so skip its check.
         run: ./gradlew :app:testPlayDebugUnitTest :app:lintPlayRelease -PskipNativeCheck
 
+      - name: Play build asks only for declared permissions
+        run: scripts/check-play-permissions.sh
+
   # ── macOS dylib + Swift bridging header check ─────────────────────────────
   macos-platform:
     name: macOS platform build
