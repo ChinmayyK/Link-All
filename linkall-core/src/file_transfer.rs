@@ -697,6 +697,15 @@ impl InboundTransfer {
             check_room(self.meta.size_bytes, free_bytes)?;
         }
 
+        let safe_name = if cfg!(windows) {
+            fit_name_to_path(
+                safe_name,
+                actual_save_dir.as_os_str().len(),
+                WINDOWS_MAX_PATH,
+            )
+        } else {
+            safe_name
+        };
         let partial_name = format!("{}{}", safe_name, PARTIAL_FILE_SUFFIX);
         let (partial, file) = create_unique_file(&actual_save_dir, &partial_name)
             .with_context(|| "creating partial download file")?;
@@ -2020,14 +2029,33 @@ const MAX_FILE_NAME_BYTES: usize = 180;
 /// a peer sending a long name made the receive fail at "creating partial
 /// download file".
 fn shorten_file_name(name: String) -> String {
-    if name.len() <= MAX_FILE_NAME_BYTES {
+    cut_file_name(name, MAX_FILE_NAME_BYTES)
+}
+
+/// Windows refuses a whole path over 259 characters unless long paths are
+/// switched on, which is not the default.
+const WINDOWS_MAX_PATH: usize = 259;
+
+/// `name` cut so that `dir`, a separator, the name, the partial-file suffix and
+/// a possible " (2)" fit in `max_path`. A name is never cut below 24 bytes: a
+/// directory that deep fails whatever the name is.
+fn fit_name_to_path(name: String, dir_len: usize, max_path: usize) -> String {
+    let overhead = dir_len + 1 + PARTIAL_FILE_SUFFIX.len() + " (2)".len();
+    let budget = max_path
+        .saturating_sub(overhead)
+        .clamp(24, MAX_FILE_NAME_BYTES);
+    cut_file_name(name, budget)
+}
+
+fn cut_file_name(name: String, max: usize) -> String {
+    if name.len() <= max {
         return name;
     }
     let ext = match name.rfind('.') {
         Some(i) if i > 0 && name.len() - i <= 16 => &name[i..],
         _ => "",
     };
-    let mut end = MAX_FILE_NAME_BYTES - ext.len();
+    let mut end = max.saturating_sub(ext.len());
     while !name.is_char_boundary(end) {
         end -= 1;
     }
@@ -2777,6 +2805,24 @@ mod tests {
         assert!(sanitize_file_name(&odd).len() <= MAX_FILE_NAME_BYTES);
         // Short names are untouched.
         assert_eq!(sanitize_file_name("notes.txt"), "notes.txt");
+    }
+
+    #[test]
+    fn a_name_is_cut_to_fit_a_windows_path() {
+        let dir = r"C:\Users\someone\Downloads\Link All\Some Folder\Deeper";
+        let name = format!("{}.pdf", "n".repeat(170));
+        let fitted = fit_name_to_path(name, dir.len(), WINDOWS_MAX_PATH);
+        let full = dir.len() + 1 + fitted.len() + PARTIAL_FILE_SUFFIX.len() + " (2)".len();
+        assert!(full <= WINDOWS_MAX_PATH, "{full} chars");
+        assert!(fitted.ends_with(".pdf"));
+        // A short name in a short folder is untouched.
+        assert_eq!(
+            fit_name_to_path("a.txt".into(), 20, WINDOWS_MAX_PATH),
+            "a.txt"
+        );
+        // A folder already too deep still gets a usable name, not an empty one.
+        let deep = fit_name_to_path("x".repeat(100), 300, WINDOWS_MAX_PATH);
+        assert_eq!(deep.len(), 24);
     }
 
     #[test]
