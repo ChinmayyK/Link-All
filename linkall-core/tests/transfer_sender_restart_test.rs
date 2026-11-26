@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{connect, start_node, trusts, twin_config};
+use common::{connect, connected, eventually, start_node, trusts, twin_config};
 use linkall_core::engine::EngineEvent;
 use std::time::Duration;
 use tempfile::TempDir;
@@ -67,6 +67,7 @@ async fn sender_restart(from_handle: bool) {
     let a = start_node(twin_config(&tmp, "a", a_id, "NodeA")).await;
     let mut b = start_node(twin_config(&tmp, "b", b_id, "NodeB")).await;
     connect(&a, &b).await;
+    eventually("A sees B", async || connected(&a, b_id).await).await;
 
     let data: Vec<u8> = (0..40 * CHUNK as usize + 777)
         .map(|i| (i.wrapping_mul(31) % 251) as u8)
@@ -99,6 +100,7 @@ async fn sender_restart(from_handle: bool) {
     // The sender is back and sends the same file again, under a new id.
     let a = start_node(twin_config(&tmp, "a", a_id, "NodeA")).await;
     connect(&a, &b).await;
+    eventually("the restarted A sees B", async || connected(&a, b_id).await).await;
     send(&a.engine, src, b_id, from_handle).await;
 
     let mut least_seen = u64::MAX;
