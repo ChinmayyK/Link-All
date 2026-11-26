@@ -188,8 +188,13 @@ fn is_path(word: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// The log buffer is one global. A test that fills it must not run while
+    /// another waits to read its own line back, or the line is pushed out.
+    static BUFFER_TESTS: Mutex<()> = Mutex::new(());
+
     #[test]
     fn each_line_starts_with_its_utc_time() {
+        let _one_at_a_time = BUFFER_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         use tracing_subscriber::layer::SubscriberExt;
         let subscriber = tracing_subscriber::registry().with(layer());
         tracing::subscriber::with_default(subscriber, || {
@@ -258,6 +263,7 @@ mod tests {
 
     #[test]
     fn the_buffer_keeps_the_newest_lines() {
+        let _one_at_a_time = BUFFER_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         for i in 0..(CAPACITY + 20) {
             push(format!("line {i}"));
         }
