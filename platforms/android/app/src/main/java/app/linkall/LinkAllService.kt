@@ -2683,6 +2683,10 @@ class LinkAllService : Service() {
 
         val clip = clipboardManager.primaryClip ?: return
         if (clip.itemCount == 0) return
+        // Password managers mark what they copy as sensitive (Android 13 and
+        // later, and the same key on 12). Whoever copied it asked for it to
+        // stay on this phone.
+        if (clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE", false) == true) return
         val item = clip.getItemAt(0)
 
         val text = item.text?.toString()?.trim()
