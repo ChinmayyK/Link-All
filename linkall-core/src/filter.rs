@@ -569,6 +569,55 @@ impl SensitiveTextFilter {
         Self::shannon_entropy(trimmed) >= 3.5
     }
 
+    /// A one-time code or a payment card number. The store listing promises
+    /// these stay on the device they were copied on.
+    ///
+    /// A code is six digits on their own ("482917", "482 917"), or a run of
+    /// four to eight digits in text that says what it is ("your verification
+    /// code is 4829"). Shorter or other numbers (a year, a zip code, a price)
+    /// are left alone. A card is thirteen to nineteen digits that pass the Luhn
+    /// check and start like a card (3, 4, 5 or 6) or are written in groups.
+    fn one_time_code_or_card(text: &str) -> Option<&'static str> {
+        let trimmed = text.trim();
+        let digits: String = trimmed.chars().filter(|c| c.is_ascii_digit()).collect();
+        let only_digits_and_gaps = trimmed
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == ' ' || c == '-');
+
+        if only_digits_and_gaps {
+            if digits.len() == 6 {
+                return Some("one-time code");
+            }
+            let grouped = trimmed.contains([' ', '-']);
+            let starts_like_card = matches!(digits.chars().next(), Some('3'..='6'));
+            if (13..=19).contains(&digits.len())
+                && (grouped || starts_like_card)
+                && crate::history::luhn_valid(&digits)
+            {
+                return Some("payment card number");
+            }
+            return None;
+        }
+
+        let lower = trimmed.to_lowercase();
+        let says_code = [
+            "otp",
+            "2fa",
+            "passcode",
+            "verification code",
+            "security code",
+            "one-time",
+            "login code",
+            "confirmation code",
+        ]
+        .iter()
+        .any(|needle| lower.contains(needle));
+        if says_code && crate::history::contains_digit_run_in_range(trimmed, 4, 8) {
+            return Some("one-time code");
+        }
+        None
+    }
+
     /// True if `lower` (already-lowercased text) contains a Twilio-style SID:
     /// "ac" or "sk" immediately followed by 32 lowercase hex characters.
     ///
@@ -638,6 +687,12 @@ impl Filter for SensitiveTextFilter {
                 }
             }
 
+            if let Some(kind) = Self::one_time_code_or_card(text) {
+                return Verdict::deny(format!(
+                    "text looks like a {kind} (disable block_sensitive_text to override)"
+                ));
+            }
+
             if Self::contains_twilio_sid(&lower) {
                 return Verdict::deny(
                     "text matches sensitive pattern 'twilio sid' (disable block_sensitive_text to override)"
@@ -674,6 +729,50 @@ mod tests {
         ClipboardContent::File {
             name: name.into(),
             data: vec![],
+        }
+    }
+
+    fn blocked(t: &str) -> bool {
+        let f = SensitiveTextFilter {
+            enabled: true,
+            ..SensitiveTextFilter::default()
+        };
+        f.check(&text(t)) != Verdict::Allow
+    }
+
+    #[test]
+    fn one_time_codes_and_card_numbers_are_kept_on_the_device() {
+        for t in [
+            "482917",
+            "482 917",
+            "482-917",
+            "Your verification code is 482917",
+            "G-123456 is your Google verification code",
+            "OTP: 4829",
+            "4111 1111 1111 1111",
+            "4111-1111-1111-1111",
+            "4111111111111111",
+            "378282246310005",
+        ] {
+            assert!(blocked(t), "should stay on the device: {t}");
+        }
+    }
+
+    #[test]
+    fn ordinary_numbers_still_sync() {
+        for t in [
+            "2026",
+            "94107",
+            "12345",
+            "5551234567",
+            "+1 415 555 2671",
+            "version 2.1.0",
+            "Meet at 5pm in room 4829",
+            "total: 1,299.00",
+            "1234567",
+            "4111 1111 1111 1112", // fails the Luhn check
+        ] {
+            assert!(!blocked(t), "should sync: {t}");
         }
     }
 

@@ -947,7 +947,7 @@ fn is_probable_otp(text: &str) -> bool {
     mentions_otp && contains_digit_run_in_range(text, 4, 8)
 }
 
-fn contains_digit_run_in_range(text: &str, min: usize, max: usize) -> bool {
+pub(crate) fn contains_digit_run_in_range(text: &str, min: usize, max: usize) -> bool {
     let mut run = 0usize;
     for ch in text.chars() {
         if ch.is_ascii_digit() {
@@ -980,7 +980,7 @@ fn is_probable_payment_card(text: &str) -> bool {
     looks_formatted && luhn_valid(&digits)
 }
 
-fn luhn_valid(digits: &str) -> bool {
+pub(crate) fn luhn_valid(digits: &str) -> bool {
     let mut sum = 0u32;
     let mut double = false;
     for ch in digits.chars().rev() {
