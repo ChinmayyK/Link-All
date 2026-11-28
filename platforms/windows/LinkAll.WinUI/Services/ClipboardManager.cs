@@ -517,7 +517,11 @@ namespace LinkAll.WinUI.Services
 
                 var packageView = global::Windows.ApplicationModel.DataTransfer.Clipboard.GetContent();
                 if (packageView == null) return;
-                
+
+                // Password managers mark what they copy with this format, which
+                // asks clipboard monitors to leave it alone. It stays on this PC.
+                if (packageView.Contains("ExcludeClipboardContentFromMonitorProcessing")) return;
+
                 if (packageView.Contains(StandardDataFormats.Text))
                 {
                     var text = await packageView.GetTextAsync();
