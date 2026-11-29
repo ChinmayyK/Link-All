@@ -736,4 +736,16 @@ mod tests {
         assert_eq!(store.get().history_limit, 42);
         assert!(target.exists(), "target file should be restored from tmp");
     }
+
+    /// The Play listing says one-time codes, card numbers and keys stay on the
+    /// device. That holds only while this is on for a new install and for a
+    /// settings file written before the option existed.
+    #[test]
+    fn sensitive_text_is_blocked_unless_the_user_turned_it_off() {
+        assert!(Settings::default().block_sensitive_text);
+        let from_old_file: Settings = serde_json::from_str("{}").unwrap();
+        assert!(from_old_file.block_sensitive_text);
+        let off: Settings = serde_json::from_str(r#"{"block_sensitive_text": false}"#).unwrap();
+        assert!(!off.block_sensitive_text);
+    }
 }
