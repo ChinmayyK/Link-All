@@ -5,7 +5,7 @@ Play listing points to). Replace the contact line before publishing. Every
 statement below was checked against the code; re-check it when the app changes
 what it sends, stores or asks for.
 
-Last updated: 30 November 2026
+Last updated: 1 December 2026
 
 ## In short
 Link All has no account, no server of ours and no analytics. What you copy,
@@ -16,9 +16,10 @@ cannot see it.
 ## What Link All handles, and where it goes
 Only to the devices you have paired, and only while they are on your network:
 
-- **Clipboard** text, links and images you copy. By default, text that
-  looks like a password, one-time code, card number or API key stays on the
-  device where it was copied; a setting turns this off.
+- **Clipboard** text, links and images you copy. Anything a password manager
+  marks as sensitive, and text that looks like a one-time code, card number or
+  API key, stays on the device where it was copied. (A password typed or
+  copied from somewhere that does not mark it cannot be recognised.)
 - **Files and folders** you choose to send, and the ones sent to you.
 - **Notifications** this phone shows, including their text, when you turn that
   on (it needs notification access), and a caller's name while a call rings.

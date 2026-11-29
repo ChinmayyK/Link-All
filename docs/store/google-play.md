@@ -20,7 +20,7 @@ Everything travels straight over your Wi-Fi, LAN or hotspot, encrypted end to en
 ONE CLIPBOARD
 • Copy text, links or images on any device and paste on any other.
 • A searchable history of what you shared, with pinning.
-• Passwords, one-time codes, card numbers and API keys stay on the device they were copied on.
+• Passwords copied from a password manager, one-time codes, card numbers and API keys stay on the device they were copied on.
 
 FILES AND FOLDERS
 • Send files or whole folders to your computers, and receive theirs.
