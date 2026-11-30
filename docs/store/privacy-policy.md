@@ -19,7 +19,8 @@ Only to the devices you have paired, and only while they are on your network:
 - **Clipboard** text, links and images you copy. Anything a password manager
   marks as sensitive, and text that looks like a one-time code, card number or
   API key, stays on the device where it was copied. (A password typed or
-  copied from somewhere that does not mark it cannot be recognised.)
+  copied from somewhere that does not mark it cannot be recognised, and the
+  Linux app does not read the mark, only the text patterns.)
 - **Files and folders** you choose to send, and the ones sent to you.
 - **Notifications** this phone shows, including their text, when you turn that
   on (it needs notification access), and a caller's name while a call rings.
