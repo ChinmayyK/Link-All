@@ -77,7 +77,6 @@ pub(crate) struct FolderTallies {
 
 impl FolderTallies {
     #[allow(clippy::too_many_arguments)]
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn track(
         &mut self,
         transfer_id: [u8; 16],
