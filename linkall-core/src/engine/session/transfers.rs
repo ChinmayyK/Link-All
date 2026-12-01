@@ -340,13 +340,30 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
             } else {
                 let Some(bg_send_run) = ({
                     let mut mgr = shared.file_transfers.lock().await;
-                    mgr.get_outbound_mut(&transfer_id).map(|transfer| {
+                    mgr.get_outbound_mut(&transfer_id).and_then(|transfer| {
+                        // The same connection accepted this already and the
+                        // sending is going. Starting again would reset its read
+                        // position under the chunks in flight.
+                        if transfer.already_sending_on(ctx.session_id) {
+                            tracing::info!(
+                                session = ctx.session_id,
+                                "repeated accept ignored: already sending on this connection"
+                            );
+                            return None;
+                        }
                         transfer.resume_from(resume_from_chunk);
-                        transfer.start_send_run()
+                        transfer.set_sending_on(ctx.session_id);
+                        Some(transfer.start_send_run())
                     })
                 }) else {
                     return Flow::Continue;
                 };
+                tracing::info!(
+                    resume_from_chunk,
+                    send_run = bg_send_run,
+                    session = ctx.session_id,
+                    "transfer accepted: sending from that chunk"
+                );
                 let bg_outbox = shared
                     .peer_manager
                     .file_sender(peer_id)
@@ -408,7 +425,9 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                 if let Some(transfer) = mgr.get_inbound_mut(&transfer_id) {
                     if transfer.from_device != peer_id {
                         Err(anyhow::anyhow!("peer mismatch"))
-                    } else if !transfer.accepts_chunks_from(ctx.session_id) {
+                    } else if !transfer.accepts_chunks_from(ctx.session_id)
+                        && shared.peer_manager.live_session_id(peer_id) != Some(ctx.session_id)
+                    {
                         // Sent on a connection that has since been replaced; the
                         // sender resends it on the new one.
                         tracing::debug!(
@@ -418,6 +437,13 @@ pub(super) async fn handle(ctx: &InboundCtx, msg: AppMessage) -> Flow {
                         );
                         return Flow::Continue;
                     } else {
+                        // The peer's live connection is the one sending. The
+                        // transfer was tied to an earlier one that a reconnect
+                        // replaced (two dials at start-up race, and the loser is
+                        // dropped), so follow the live one. Dropping its chunks
+                        // here lost 40 of them in a row after a restart, and the
+                        // next one that got through was out of order.
+                        transfer.adopt_session(ctx.session_id);
                         breaks_transfer =
                             transfer.status == crate::file_transfer::TransferStatus::Transferring;
                         transfer.validate_chunk(chunk_index, data.len())

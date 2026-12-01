@@ -13,6 +13,7 @@ pub(crate) fn spawn_send_loop(
 ) {
     const BATCH_SIZE: usize = 4;
     tokio::spawn(async move {
+        tracing::info!(send_run, "send loop started");
         let mut last_progress_at: Option<std::time::Instant> = None;
         // None once nothing is left to read, or the transfer is paused,
         // gone, or owned by a newer loop.
@@ -43,6 +44,7 @@ pub(crate) fn spawn_send_loop(
             }
         }
 
+        tracing::info!(send_run, "send loop ended");
         let final_checksum = {
             let mut mgr = shared.file_transfers.lock().await;
             mgr.get_outbound_mut(&transfer_id)

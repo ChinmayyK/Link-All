@@ -176,6 +176,10 @@ pub struct OutboundTransfer {
     /// keeps one read position and checksum, so a second device accepting
     /// would restart the first one's file and both ended up with a broken copy.
     claimed_by: Option<Uuid>,
+    /// The connection the receiver's accept arrived on, once one has. A second
+    /// accept on the same connection (a receiver that answered two announces)
+    /// must not restart a loop that is already sending.
+    sending_on: Option<u64>,
     /// Checksum state after each chunk the receiver has not confirmed yet,
     /// so a resume can rewind to the last confirmed chunk without hashing
     /// the whole delivered prefix again (most of a 12 GB file at 95%).
@@ -220,6 +224,7 @@ impl OutboundTransfer {
             rehash_chunks: 0,
             send_run: 0,
             claimed_by: None,
+            sending_on: None,
             hash_checkpoints: Default::default(),
             final_checksum: None,
         }
@@ -256,6 +261,7 @@ impl OutboundTransfer {
             rehash_chunks: 0,
             send_run: 0,
             claimed_by: None,
+            sending_on: None,
             hash_checkpoints: Default::default(),
             final_checksum: None,
         })
@@ -500,6 +506,17 @@ impl OutboundTransfer {
         )
     }
 
+    /// Whether an accept on `session` repeats one this transfer is already
+    /// being sent for. A new connection (a reconnect) is never a repeat.
+    pub fn already_sending_on(&self, session: u64) -> bool {
+        self.sending_on == Some(session) && self.is_accepted() && !self.paused
+    }
+
+    /// Records the connection the sending now runs on.
+    pub fn set_sending_on(&mut self, session: u64) {
+        self.sending_on = Some(session);
+    }
+
     /// The one device this transfer is being sent to: the one it was
     /// addressed to, or else the one that accepted it.
     pub fn recipient(&self) -> Option<Uuid> {
@@ -725,6 +742,12 @@ impl InboundTransfer {
     /// chunk. Without this every chunk after a reconnect was discarded and
     /// the transfer sat at the same percentage forever.
     fn reopen_for_resume(&mut self) -> Result<u32> {
+        // Already going: a second accept (the sender announced again) must not
+        // rewind the count of chunks taken in. Chunks already on their way
+        // would then look out of order and fail the transfer.
+        if self.file_handle.is_some() && self.status == TransferStatus::Transferring {
+            return Ok(self.queued_chunk_count);
+        }
         if self.file_handle.is_none() {
             let dest = self
                 .dest_path
@@ -749,6 +772,11 @@ impl InboundTransfer {
     /// yet tied to a session accepts any.
     pub fn accepts_chunks_from(&self, session: u64) -> bool {
         self.owner_session.is_none_or(|owner| owner == session)
+    }
+
+    /// Chunks now come from `session`, the peer's live connection.
+    pub fn adopt_session(&mut self, session: u64) {
+        self.owner_session = Some(session);
     }
 
     pub fn take_io_context(&mut self) -> Option<(BufWriter<std::fs::File>, sha2::Sha256, u64)> {
@@ -808,7 +836,12 @@ impl InboundTransfer {
         if chunk_index < self.queued_chunk_count {
             return Ok((0, 0, true)); // duplicate
         }
-        anyhow::ensure!(chunk_index == self.queued_chunk_count, "out-of-order chunk");
+        anyhow::ensure!(
+            chunk_index == self.queued_chunk_count,
+            "out-of-order chunk: expected {}, got {}",
+            self.queued_chunk_count,
+            chunk_index
+        );
 
         self.queued_chunk_count += 1;
 
@@ -2823,6 +2856,38 @@ mod tests {
         // A folder already too deep still gets a usable name, not an empty one.
         let deep = fit_name_to_path("x".repeat(100), 300, WINDOWS_MAX_PATH);
         assert_eq!(deep.len(), 24);
+    }
+
+    #[test]
+    fn a_repeated_accept_on_one_connection_does_not_restart_the_sending() {
+        let data = vec![1u8; 3 * FILE_CHUNK_SIZE];
+        let dir = TempDir::new().unwrap();
+        let path = dir.path().join("f.bin");
+        std::fs::write(&path, &data).unwrap();
+        let mut t = OutboundTransfer::from_path(path, None, make_meta(&data), None).unwrap();
+        assert!(!t.already_sending_on(7), "before any accept");
+        t.resume_from(0);
+        t.set_sending_on(7);
+        assert!(t.already_sending_on(7), "the same connection again");
+        assert!(!t.already_sending_on(8), "a reconnect is not a repeat");
+        t.paused = true;
+        assert!(
+            !t.already_sending_on(7),
+            "after a pause the accept restarts it"
+        );
+    }
+
+    #[test]
+    fn a_second_accept_does_not_rewind_a_receive_that_is_going() {
+        let dir = TempDir::new().unwrap();
+        let data = vec![2u8; 4 * FILE_CHUNK_SIZE];
+        let mut t = InboundTransfer::new(make_meta(&data), Uuid::new_v4(), "Sender".into());
+        t.accept(dir.path(), None).unwrap();
+        // Three chunks taken in so far, only one written.
+        t.queued_chunk_count = 3;
+        t.received_chunk_count = 1;
+        assert_eq!(t.reopen_for_resume().unwrap(), 3, "the count is kept");
+        assert_eq!(t.queued_chunk_count, 3);
     }
 
     #[test]
