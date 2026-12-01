@@ -12,6 +12,14 @@ use tempfile::TempDir;
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn codes_and_card_numbers_do_not_leave_the_device() {
     let tmp = TempDir::new().unwrap();
+    // B does not filter what it receives, so only A's own check can keep a
+    // code on A. (A copy that crossed the network and was dropped on arrival
+    // is not "staying on the device".)
+    std::fs::write(
+        tmp.path().join("settings1.json"),
+        r#"{"block_sensitive_text": false}"#,
+    )
+    .unwrap();
     let (a, mut b) = start_pair(&tmp, true, true).await;
     connect(&a, &b).await;
     tokio::time::sleep(Duration::from_millis(300)).await;

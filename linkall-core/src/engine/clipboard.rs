@@ -20,6 +20,32 @@ impl crate::engine::Engine {
             *guard
         };
 
+        // What the user copied is not sent to every device when it is a
+        // one-time code, a card number or a secret. The check ran only on the
+        // receiving side, so the text had already crossed the network (and a
+        // receiver that does not filter kept it). A copy the user sends to one
+        // chosen device is their decision and goes.
+        if matches!(target, SyncTarget::All) {
+            let filter = {
+                let settings = self
+                    .shared
+                    .settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                crate::filter::SensitiveTextFilter::from_settings(&settings)
+            };
+            if let crate::filter::Verdict::Deny { reason } =
+                crate::filter::Filter::check(&filter, &content)
+            {
+                tracing::debug!(reason, "clipboard kept on this device");
+                return SyncDispatchReport {
+                    seq,
+                    target,
+                    peers: Vec::new(),
+                };
+            }
+        }
+
         // Hash for dedup + activity recording.
         let hash = hash_content(&content);
 
