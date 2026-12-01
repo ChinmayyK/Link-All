@@ -2,9 +2,20 @@ use super::*;
 
 impl crate::engine::Engine {
     pub async fn push_clipboard(&self, content: ClipboardContent) -> usize {
-        self.push_clipboard_to(content, SyncTarget::All)
-            .await
-            .delivered_count()
+        let report = self.push_clipboard_to(content, SyncTarget::All).await;
+        let delivered = report.delivered_count();
+        if delivered == 0 {
+            // Say why, so "my copy did not arrive" can be traced from the log
+            // without the text: each peer's reason, or none when the copy was
+            // held back before any peer was tried.
+            let reasons: Vec<String> = report
+                .peers
+                .iter()
+                .map(|p| p.reason.clone().unwrap_or_else(|| "delivered".into()))
+                .collect();
+            tracing::info!(?reasons, "clipboard copy reached no device");
+        }
+        delivered
     }
 
     pub async fn push_clipboard_to(
