@@ -331,11 +331,15 @@ impl Engine {
     ) -> Result<()> {
         let ip_addr = ip.parse::<std::net::IpAddr>().context("invalid IP")?;
         let endpoint = std::net::SocketAddr::new(ip_addr, port);
+        // A sighting says nothing about trust. Passing false here flipped a
+        // paired peer's record to untrusted each time the phone's discovery
+        // saw it, and the next file sent to it was refused.
+        let trusted = self.shared.trust.lock().await.is_trusted(device_id);
         let _ = self.shared.peer_manager.upsert_peer(
             device_id,
             device_name,
             endpoint,
-            false,
+            trusted,
             crate::peer_manager::DiscoverySource::Manual,
         );
         Ok(())

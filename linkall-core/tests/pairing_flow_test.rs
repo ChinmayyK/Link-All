@@ -359,6 +359,25 @@ async fn forgotten_device_can_ask_to_pair_again() {
     assert!(a.engine.is_trusted(b_id).await && b.engine.is_trusted(a_id).await);
 }
 
+/// The phone's discovery reports every sighting of a computer. A sighting
+/// of a paired device must leave it trusted, or the next file sent to it is
+/// refused with "Device not trusted".
+#[tokio::test]
+async fn a_discovery_sighting_of_a_paired_device_keeps_it_trusted() {
+    let tmp = TempDir::new().unwrap();
+    let (a, b) = start_pair(&tmp, true, true).await;
+    let b_id = b.id;
+    let port_b = b.engine.bound_port().await;
+
+    a.engine
+        .report_discovered_peer(b_id, "NodeB".into(), "127.0.0.1".into(), port_b)
+        .await
+        .unwrap();
+
+    assert!(a.engine.is_trusted(b_id).await);
+    assert!(peer(&a, b_id).await.trusted, "the record follows the trust store");
+}
+
 /// B's app was reinstalled: same name, new identity. Pairing the new B
 /// must replace the old B on A instead of listing the device twice.
 #[tokio::test]
