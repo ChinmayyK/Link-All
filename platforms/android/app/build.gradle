@@ -11,8 +11,8 @@ android {
         applicationId "app.linkall"
         minSdk 26           // Android 8.0 — foreground service type requires 26+
         targetSdk 36
-        versionCode 52
-        versionName "2.1.0"
+        versionCode 53
+        versionName "2.1.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 

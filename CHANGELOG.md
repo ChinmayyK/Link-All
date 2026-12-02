@@ -8,7 +8,11 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-03
+
 ### Fixed
+- **All:** A file in progress no longer fails with "out-of-order chunk" when an app restarts mid-transfer. A repeated accept from the receiver does not restart the sending, and a reconnect that replaces the connection no longer drops the chunks that follow.
+- **Android:** A paired computer no longer turns "not trusted" after the phone sees it again on the network, which refused the next file sent to it.
 - **All:** A file being received goes on after the receiving app restarts (a phone often stops the app mid-file). The bytes already on disk are checked and the transfer continues from the last whole chunk; the record lasts 7 days.
 - **All:** A file goes on after the *sending* app restarts. Send the same file again and the receiver, which still holds the part it got, asks only for the rest. It matches on the sending device, name and size; a different file with the same name and size fails its checksum at the end and the next send starts over. Single files only, not folders.
 - **All:** The clipboard, the keyboard and the mouse no longer wait behind a file being sent. File chunks go out in 128 KB parts and waiting messages go between them, so a clipboard copied during a large transfer on a slow link arrives in seconds, not after the file.
