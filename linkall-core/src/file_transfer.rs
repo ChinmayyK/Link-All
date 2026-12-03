@@ -744,8 +744,10 @@ impl InboundTransfer {
     fn reopen_for_resume(&mut self) -> Result<u32> {
         // Already going: a second accept (the sender announced again) must not
         // rewind the count of chunks taken in. Chunks already on their way
-        // would then look out of order and fail the transfer.
-        if self.file_handle.is_some() && self.status == TransferStatus::Transferring {
+        // would then look out of order and fail the transfer. The handle is
+        // not checked: the disk writer holds it during every write, and an
+        // accept arriving then must be treated the same.
+        if self.status == TransferStatus::Transferring {
             return Ok(self.queued_chunk_count);
         }
         if self.file_handle.is_none() {
@@ -2888,6 +2890,21 @@ mod tests {
         t.received_chunk_count = 1;
         assert_eq!(t.reopen_for_resume().unwrap(), 3, "the count is kept");
         assert_eq!(t.queued_chunk_count, 3);
+    }
+
+    #[test]
+    fn a_second_accept_while_the_disk_writer_holds_the_file_keeps_the_count() {
+        let dir = TempDir::new().unwrap();
+        let data = vec![2u8; 4 * FILE_CHUNK_SIZE];
+        let mut t = InboundTransfer::new(make_meta(&data), Uuid::new_v4(), "Sender".into());
+        t.accept(dir.path(), None).unwrap();
+        t.queued_chunk_count = 3;
+        t.received_chunk_count = 1;
+        let held = t.take_io_context().expect("handle taken by the writer");
+        assert_eq!(t.reopen_for_resume().unwrap(), 3, "the count is kept");
+        assert_eq!(t.queued_chunk_count, 3);
+        assert!(t.file_handle.is_none(), "no second handle is opened");
+        drop(held);
     }
 
     #[test]
