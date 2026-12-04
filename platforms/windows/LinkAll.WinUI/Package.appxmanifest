@@ -13,8 +13,10 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:desktop4="http://schemas.microsoft.com/appx/manifest/desktop/windows10/4"
+  xmlns:desktop5="http://schemas.microsoft.com/appx/manifest/desktop/windows10/5"
   xmlns:com="http://schemas.microsoft.com/appx/manifest/com/windows10"
-  IgnorableNamespaces="uap rescap desktop desktop2 com">
+  IgnorableNamespaces="uap rescap desktop desktop2 desktop4 desktop5 com">
 
   <Identity
     Name="ChinmayKudalkar.LinkAll"
@@ -31,7 +33,7 @@
   </Properties>
 
   <Dependencies>
-    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
   </Dependencies>
 
   <Resources>
@@ -85,8 +87,26 @@
             <com:ExeServer Executable="LinkAll.exe" Arguments="----AppNotificationActivated:" DisplayName="Link All">
               <com:Class Id="5A968521-68FD-4BAB-B606-182378102763" DisplayName="Link All notifications" />
             </com:ExeServer>
+            <!-- Explorer loads this DLL (platforms/windows/shell) in a surrogate with the
+                 app's identity. The Class Id must match CLSID_SEND_COMMAND in its lib.rs. -->
+            <com:SurrogateServer DisplayName="Link All right-click command">
+              <com:Class Id="7D1C2F64-3B0E-4A58-9C36-E5A4B8F10D27" Path="shell\LinkAll.Shell.dll" ThreadingModel="STA" />
+            </com:SurrogateServer>
           </com:ComServer>
         </com:Extension>
+        <!-- "Send via Link All" on the right-click menu of files and folders. The
+             registry verb the installer build writes is virtualized here, so
+             Explorer needs this declaration instead. -->
+        <desktop4:Extension Category="windows.fileExplorerContextMenus">
+          <desktop4:FileExplorerContextMenus>
+            <desktop5:ItemType Type="*">
+              <desktop5:Verb Id="LinkAllSend" Clsid="7D1C2F64-3B0E-4A58-9C36-E5A4B8F10D27" />
+            </desktop5:ItemType>
+            <desktop5:ItemType Type="Directory">
+              <desktop5:Verb Id="LinkAllSend" Clsid="7D1C2F64-3B0E-4A58-9C36-E5A4B8F10D27" />
+            </desktop5:ItemType>
+          </desktop4:FileExplorerContextMenus>
+        </desktop4:Extension>
       </Extensions>
     </Application>
   </Applications>

@@ -118,6 +118,7 @@
   <PropertyGroup>
     <LinkAllRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\..\'))</LinkAllRepoRoot>
     <TrayExe>$(LinkAllRepoRoot)target\release\linkall-tray.exe</TrayExe>
+    <ShellDll>$(LinkAllRepoRoot)target\release\linkall_shell.dll</ShellDll>
   </PropertyGroup>
 
   <!-- The Store (MSIX) package takes its files from the project's items, not
@@ -125,7 +126,13 @@
        helper is listed as content when packaging. -->
   <ItemGroup Condition="'$(WindowsPackageType)' == 'MSIX'">
     <Content Include="$(TrayExe)" Link="tray\LinkAll.Tray.exe" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Explorer's right-click "Send via Link All" (Package.appxmanifest, windows.comServer). -->
+    <Content Include="$(ShellDll)" Link="shell\LinkAll.Shell.dll" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <Target Name="BuildShellDll" BeforeTargets="Build" Condition="'$(WindowsPackageType)' == 'MSIX' and '$(SkipTrayBuild)' != 'true'">
+    <Exec Command="cargo build --release -p linkall-shell" WorkingDirectory="$(LinkAllRepoRoot)" />
+  </Target>
 
   <Target Name="BuildTrayApp" BeforeTargets="Build" Condition="'$(SkipTrayBuild)' != 'true'">
     <Exec Command="cargo build --release -p linkall-tray" WorkingDirectory="$(LinkAllRepoRoot)" />
