@@ -1,0 +1,26 @@
+[package]
+name = "linkall-shell"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "Link All Windows Explorer right-click command (IExplorerCommand) for the Store build"
+publish = false
+
+# Loaded by Explorer in a COM surrogate (dllhost) with the app's package
+# identity; declared in Package.appxmanifest. The WinUI build bundles
+# target/release/linkall_shell.dll as shell\LinkAll.Shell.dll when packaging.
+[lib]
+name = "linkall_shell"
+crate-type = ["cdylib"]
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Storage_Packaging_Appx",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
+windows-core = "0.62"

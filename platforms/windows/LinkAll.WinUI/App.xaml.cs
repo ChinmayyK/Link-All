@@ -504,17 +504,27 @@ public partial class App : Application
                 string argsStr = cmdLineArgs.Operation.Arguments;
                 TraceLog.Write("Activated via CommandLine: " + argsStr);
 
+                // The arguments may or may not start with the exe path, and the
+                // Store build's right-click command passes every selected path.
                 var matches = System.Text.RegularExpressions.Regex.Matches(argsStr, @"[\""].+?[\""]|[^ ]+");
-                if (matches.Count >= 2)
+                var exePath = Environment.ProcessPath ?? "";
+                var paths = new System.Collections.Generic.List<string>();
+                foreach (System.Text.RegularExpressions.Match m in matches)
                 {
-                    string path = matches[matches.Count - 1].Value.Trim('"');
+                    string path = m.Value.Trim('"');
+                    if (string.Equals(path, exePath, StringComparison.OrdinalIgnoreCase)) continue;
                     if (System.IO.File.Exists(path) || System.IO.Directory.Exists(path))
-                    {
-                        TraceLog.Write("Context Menu Trigger: Sending " + path);
+                        paths.Add(path);
+                }
+                if (paths.Count > 0)
+                {
+                    TraceLog.Write("Context Menu Trigger: Sending " + string.Join(", ", paths));
 
-                        System.Threading.Tasks.Task.Run(async () =>
+                    System.Threading.Tasks.Task.Run(async () =>
+                    {
+                        var clipboard = await ClipboardReady.Task;
+                        foreach (var path in paths)
                         {
-                            var clipboard = await ClipboardReady.Task;
                             try
                             {
                                 clipboard.PushFile(path);
@@ -524,8 +534,8 @@ public partial class App : Application
                                 TraceLog.Write($"Error pushing context menu file: {e.Message}");
                                 TraceLog.Flush();
                             }
-                        });
-                    }
+                        }
+                    });
                 }
             }
         }

@@ -4,6 +4,7 @@ members = [
     "linkall-cli",
     "platforms/linux",
     "platforms/windows/tray",
+    "platforms/windows/shell",
 ]
 resolver = "2"
 
